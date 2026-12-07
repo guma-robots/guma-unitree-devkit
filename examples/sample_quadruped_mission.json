@@ -1,0 +1,60 @@
+{
+  "mission_id": "synthetic_b2ex_zone1_pad_01",
+  "robot_profile": "b2_ex",
+  "environment_class": "oilfield_zone1",
+  "payload_kg": 12.5,
+  "planned_speed_mps": 0.8,
+  "max_slope_deg": 14.0,
+  "battery_reserve_pct": 30.0,
+  "estop_tested": true,
+  "waypoints": [
+    {
+      "id": "dock_01",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "id": "valve_manifold_n",
+      "x": 12.0,
+      "y": 0.0
+    },
+    {
+      "id": "compressor_bay_e",
+      "x": 12.0,
+      "y": 8.0
+    },
+    {
+      "id": "west_corridor_s",
+      "x": 0.0,
+      "y": 8.0
+    },
+    {
+      "id": "dock_01",
+      "x": 0.0,
+      "y": 0.0
+    }
+  ],
+  "hazard_polygons": [
+    {
+      "id": "flare_stack_exclusion",
+      "vertices": [
+        [
+          3.0,
+          2.5
+        ],
+        [
+          8.0,
+          2.5
+        ],
+        [
+          8.0,
+          6.0
+        ],
+        [
+          3.0,
+          6.0
+        ]
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Dict, List, Optional, Tuple
 
 from guma_devkit.catalog import ECOSYSTEM_REPOS
@@ -1147,5 +1148,331 @@ def audit_skill_plan(
         "plan_authorized": plan_authorized,
         "steps_audited": len(verdicts),
         "verdicts": verdicts,
+        "errors": errors,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 8. guma mission — Industrial Quadruped Inspection Mission Pre-Flight Validator
+# ---------------------------------------------------------------------------
+
+# Synthetic OEM-conservative offline QA planning profiles (verify hazardous-zone Ex
+# certifications, site permits, and physical robot specs before field deployment).
+QUADRUPED_MISSION_PROFILES = MappingProxyType({
+    "b2": MappingProxyType({
+        "max_speed_mps": Fraction("1.5"),
+        "max_slope_deg": Fraction("35"),
+        "max_payload_kg": Fraction("40"),
+        "min_battery_reserve_pct": Fraction("20"),
+        "ex_zone1": False,
+        "fire_heavy": True,
+    }),
+    "b2_ex": MappingProxyType({
+        "max_speed_mps": Fraction("1.0"),
+        "max_slope_deg": Fraction("30"),
+        "max_payload_kg": Fraction("25"),
+        "min_battery_reserve_pct": Fraction("25"),
+        "ex_zone1": True,
+        "fire_heavy": True,
+    }),
+    "as2_w": MappingProxyType({
+        "max_speed_mps": Fraction("1.5"),
+        "max_slope_deg": Fraction("30"),
+        "max_payload_kg": Fraction("15"),
+        "min_battery_reserve_pct": Fraction("20"),
+        "ex_zone1": False,
+        "fire_heavy": False,
+    }),
+    "go2_w": MappingProxyType({
+        "max_speed_mps": Fraction("1.2"),
+        "max_slope_deg": Fraction("25"),
+        "max_payload_kg": Fraction("3"),
+        "min_battery_reserve_pct": Fraction("20"),
+        "ex_zone1": False,
+        "fire_heavy": False,
+    }),
+})
+
+VALID_MISSION_ENVIRONMENTS = frozenset({"general", "substation", "oilfield_zone1", "fire_emergency"})
+MAX_MISSION_WAYPOINTS = 500
+MAX_MISSION_ID_LEN = 128
+LOOP_CLOSURE_MAX_M_SQ = Fraction(1, 400)  # Exact (0.05 m)^2 = 0.0025 m^2 rational bound
+
+
+def validate_quadruped_mission(
+    path: Path,
+    require_closed_loop: bool = True,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Validate an industrial quadruped inspection mission using exact Decimal->Fraction geometry."""
+    closed_req = require_strict_bool(require_closed_loop, "require_closed_loop")
+    doc = load_json_object(path, root_dir=root_dir, parse_exact_decimals=True)
+    max_coord_frac = Fraction(int(MAX_COORD_ABS))
+    errors: List[str] = []
+    errors_truncated = False
+
+    def _add_err(msg: str) -> None:
+        nonlocal errors_truncated
+        if len(errors) < MAX_REPORTED_ERRORS:
+            errors.append(msg)
+        elif not errors_truncated:
+            errors[-1] = f"Diagnostic error limit ({MAX_REPORTED_ERRORS}) reached; remaining errors truncated."
+            errors_truncated = True
+
+    robot = doc.get("robot_profile").strip().lower() if isinstance(doc.get("robot_profile"), str) else ""
+    profile = QUADRUPED_MISSION_PROFILES.get(robot)
+    if profile is None:
+        _add_err(f"Unsupported robot_profile; expected one of {sorted(QUADRUPED_MISSION_PROFILES)}.")
+
+    env_cls = doc.get("environment_class").strip().lower() if isinstance(doc.get("environment_class"), str) else ""
+    if env_cls not in VALID_MISSION_ENVIRONMENTS:
+        _add_err(f"Unsupported environment_class; expected one of {sorted(VALID_MISSION_ENVIRONMENTS)}.")
+
+    if profile is not None and env_cls in VALID_MISSION_ENVIRONMENTS:
+        if env_cls == "oilfield_zone1" and not profile["ex_zone1"]:
+            _add_err(f"Environment 'oilfield_zone1' requires an Ex-certified profile (b2_ex); got '{robot}'.")
+        if env_cls == "fire_emergency" and not profile["fire_heavy"]:
+            _add_err(f"Environment 'fire_emergency' requires heavy-duty B2/B2-Ex profile; got '{robot}'.")
+
+    payload = doc.get("payload_kg")
+    if not is_finite_number(payload) or Fraction(payload) < 0:
+        _add_err("Field 'payload_kg' must be a finite non-negative number.")
+    elif profile is not None and Fraction(payload) > profile["max_payload_kg"]:
+        _add_err(f"payload_kg={float(payload):.2f} exceeds conservative limit {float(profile['max_payload_kg']):.2f} kg for '{robot}'.")
+
+    speed = doc.get("planned_speed_mps")
+    if not is_finite_number(speed) or Fraction(speed) <= 0:
+        _add_err("Field 'planned_speed_mps' must be a finite positive number.")
+    elif profile is not None and Fraction(speed) > profile["max_speed_mps"]:
+        _add_err(f"planned_speed_mps={float(speed):.2f} exceeds conservative limit {float(profile['max_speed_mps']):.2f} m/s for '{robot}'.")
+
+    slope = doc.get("max_slope_deg")
+    if not is_finite_number(slope) or Fraction(slope) < 0 or Fraction(slope) > Fraction(90):
+        _add_err("Field 'max_slope_deg' must be a finite number in [0, 90].")
+    elif profile is not None and Fraction(slope) > profile["max_slope_deg"]:
+        _add_err(f"max_slope_deg={float(slope):.1f} exceeds conservative limit {float(profile['max_slope_deg']):.1f} deg for '{robot}'.")
+
+    reserve = doc.get("battery_reserve_pct")
+    if not is_finite_number(reserve) or not (Fraction(0) <= Fraction(reserve) <= Fraction(100)):
+        _add_err("Field 'battery_reserve_pct' must be a finite percentage in [0, 100].")
+    elif profile is not None and Fraction(reserve) < profile["min_battery_reserve_pct"]:
+        _add_err(
+            f"battery_reserve_pct={float(reserve):.1f}% is below minimum reserve {float(profile['min_battery_reserve_pct']):.1f}% for '{robot}'."
+        )
+
+    try:
+        estop_tested = require_strict_bool(doc.get("estop_tested"), "estop_tested")
+        if not estop_tested:
+            _add_err("Pre-flight requirement 'estop_tested' must be true before mission execution.")
+    except InputValidationError as exc:
+        _add_err(exc.message)
+        estop_tested = False
+
+    wps_raw = doc.get("waypoints")
+    if not isinstance(wps_raw, list):
+        _add_err("Field 'waypoints' must be a list of waypoint objects.")
+        wps_raw = []
+    if len(wps_raw) > MAX_MISSION_WAYPOINTS:
+        raise InputValidationError(
+            "BUDGET_EXCEEDED",
+            f"Mission waypoint count ({len(wps_raw)}) exceeds cap ({MAX_MISSION_WAYPOINTS}).",
+        )
+    min_wps = 3 if closed_req else 2
+    if len(wps_raw) < min_wps:
+        _add_err(f"Mission requires at least {min_wps} waypoints (got {len(wps_raw)}).")
+
+    wp_by_idx: Dict[int, Tuple[str, Tuple[Fraction, Fraction]]] = {}
+    seen_ids: Dict[str, int] = {}
+    first_wp_id: Optional[str] = None
+    for idx, wp in enumerate(wps_raw):
+        if not isinstance(wp, dict):
+            _add_err(f"waypoints[{idx}] must be a JSON object.")
+            continue
+        raw_wid_val = wp.get("id")
+        if not isinstance(raw_wid_val, str):
+            _add_err(f"waypoints[{idx}] missing string 'id'.")
+            continue
+        if len(raw_wid_val) > MAX_MISSION_ID_LEN:
+            _add_err(f"waypoints[{idx}] 'id' exceeds {MAX_MISSION_ID_LEN}-character limit.")
+            continue
+        wid = raw_wid_val.strip()
+        if not wid:
+            _add_err(f"waypoints[{idx}] 'id' must not be blank.")
+            continue
+
+        wx, wy = wp.get("x"), wp.get("y")
+        if not (is_finite_number(wx) and is_finite_number(wy)):
+            _add_err(f"Waypoint '{wid}' has non-finite coordinates.")
+            continue
+        fx, fy = Fraction(wx), Fraction(wy)
+        if abs(fx) > max_coord_frac or abs(fy) > max_coord_frac:
+            _add_err(f"Waypoint '{wid}' coordinates exceed +/-{int(MAX_COORD_ABS)} m bound.")
+            continue
+
+        if idx == 0:
+            first_wp_id = wid
+        is_closed_return_id = False
+        if (idx == len(wps_raw) - 1) and len(wps_raw) >= 3 and (wid == first_wp_id) and (0 in wp_by_idx):
+            p0 = wp_by_idx[0][1]
+            dx_r, dy_r = fx - p0[0], fy - p0[1]
+            is_closed_return_id = (dx_r * dx_r + dy_r * dy_r) <= LOOP_CLOSURE_MAX_M_SQ
+        if wid in seen_ids and not is_closed_return_id:
+            _add_err(f"Duplicate waypoint id '{wid}' at index {idx}.")
+            continue
+        seen_ids[wid] = idx
+        wp_by_idx[idx] = (wid, (fx, fy))
+
+    # Reject zero-length consecutive legs
+    valid_legs: List[Tuple[str, str, Tuple[Fraction, Fraction], Tuple[Fraction, Fraction]]] = []
+    for idx in range(len(wps_raw) - 1):
+        if idx in wp_by_idx and (idx + 1) in wp_by_idx:
+            id1, p1 = wp_by_idx[idx]
+            id2, p2 = wp_by_idx[idx + 1]
+            if p1 == p2:
+                _add_err(f"Zero-length leg between waypoints[{idx}] ('{id1}') and waypoints[{idx + 1}] ('{id2}').")
+                continue
+            valid_legs.append((id1, id2, p1, p2))
+
+    # Exact rational closed dock-to-dock loop verification
+    closed_loop_ok = False
+    loop_closure_error_m: Optional[float] = None
+    if len(wps_raw) >= 3 and len(wp_by_idx) == len(wps_raw):
+        _, p_start = wp_by_idx[0]
+        _, p_end = wp_by_idx[len(wps_raw) - 1]
+        dx = p_end[0] - p_start[0]
+        dy = p_end[1] - p_start[1]
+        dist_sq = dx * dx + dy * dy
+        closed_loop_ok = dist_sq <= LOOP_CLOSURE_MAX_M_SQ
+        loop_closure_error_m = round(safe_vector_norm([float(dx), float(dy)], "loop_closure"), 4)
+        if closed_req and not closed_loop_ok:
+            _add_err(
+                f"Mission loop is not closed within 0.05 m (dock return offset={loop_closure_error_m:.4f} m; pass --allow-open-loop for one-way checks)."
+            )
+    elif closed_req and len(wps_raw) >= 3:
+        _add_err("Cannot verify dock-to-dock loop closure because one or more waypoints are invalid.")
+
+    # Optional hazard keep-out polygons (strict container check + exact Fraction math + budget accounting)
+    hazards_raw: List[Any] = []
+    if "hazard_polygons" in doc:
+        if not isinstance(doc["hazard_polygons"], list):
+            _add_err("Field 'hazard_polygons' must be a list of polygon objects.")
+        else:
+            hazards_raw = doc["hazard_polygons"]
+
+    if len(hazards_raw) > MAX_MAP_FENCES:
+        raise InputValidationError("BUDGET_EXCEEDED", f"Hazard polygon count ({len(hazards_raw)}) exceeds cap ({MAX_MAP_FENCES}).")
+
+    hazard_violations: List[Dict[str, str]] = []
+    parsed_polys: List[Tuple[str, List[Tuple[Fraction, Fraction]]]] = []
+    total_vertices = 0
+
+    for h_idx, hz in enumerate(hazards_raw):
+        if not isinstance(hz, dict):
+            _add_err(f"hazard_polygons[{h_idx}] must be an object.")
+            continue
+        if "id" not in hz:
+            hid = f"hazard_{h_idx}"
+        else:
+            raw_hid_val = hz["id"]
+            if not isinstance(raw_hid_val, str):
+                _add_err(f"hazard_polygons[{h_idx}] 'id' must be a non-empty string when present.")
+                hid = f"hazard_{h_idx}"
+            elif len(raw_hid_val) > MAX_MISSION_ID_LEN:
+                _add_err(f"hazard_polygons[{h_idx}] 'id' exceeds {MAX_MISSION_ID_LEN}-character limit.")
+                hid = f"hazard_{h_idx}"
+            elif not raw_hid_val.strip():
+                _add_err(f"hazard_polygons[{h_idx}] 'id' must not be blank when present.")
+                hid = f"hazard_{h_idx}"
+            else:
+                hid = raw_hid_val.strip()
+
+        pts_raw = hz.get("vertices")
+        if not isinstance(pts_raw, list) or len(pts_raw) < 3:
+            _add_err(f"Hazard polygon '{hid}' must have >= 3 vertices.")
+            continue
+        if len(pts_raw) > MAX_SINGLE_POLYGON_VERTICES:
+            raise InputValidationError(
+                "BUDGET_EXCEEDED",
+                f"Hazard polygon '{hid}' has {len(pts_raw)} vertices, exceeding per-polygon cap ({MAX_SINGLE_POLYGON_VERTICES}).",
+            )
+        total_vertices += len(pts_raw)
+        if total_vertices > MAX_MAP_VERTICES_TOTAL:
+            raise InputValidationError("BUDGET_EXCEEDED", f"Total hazard vertices exceed cap ({MAX_MAP_VERTICES_TOTAL}).")
+
+        poly: List[Tuple[Fraction, Fraction]] = []
+        poly_ok = True
+        for p_idx, pt in enumerate(pts_raw):
+            if not isinstance(pt, (list, tuple)) or len(pt) != 2 or not (is_finite_number(pt[0]) and is_finite_number(pt[1])):
+                _add_err(f"Hazard polygon '{hid}' vertex[{p_idx}] must be [x, y] finite coordinates.")
+                poly_ok = False
+                break
+            px, py = Fraction(pt[0]), Fraction(pt[1])
+            if abs(px) > max_coord_frac or abs(py) > max_coord_frac:
+                _add_err(f"Hazard polygon '{hid}' vertex[{p_idx}] exceeds +/-{int(MAX_COORD_ABS)} m bound.")
+                poly_ok = False
+                break
+            poly.append((px, py))
+        if poly_ok:
+            parsed_polys.append((hid, poly))
+
+    # Compute and enforce total worst-case geometry budget BEFORE executing any ring or crossing math
+    n_wps = len(wp_by_idx)
+    n_legs = len(valid_legs)
+    total_worst_ops = 0
+    for _, poly in parsed_polys:
+        n_v = len(poly)
+        total_worst_ops += ((n_v * max(n_v - 3, 0)) // 2 + n_v) + (2 * n_v * n_wps) + (3 * n_v * n_legs)
+    if total_worst_ops > MAX_GEOM_OPS:
+        raise InputValidationError(
+            "BUDGET_EXCEEDED",
+            f"Worst-case mission geometry cost ({total_worst_ops} ops) exceeds cap ({MAX_GEOM_OPS}).",
+        )
+
+    for hid, poly in parsed_polys:
+        n_v = len(poly)
+        ring_err = validate_simple_polygon_2d(poly)
+        if ring_err:
+            _add_err(f"Hazard polygon '{hid}' invalid ring: {ring_err}.")
+            continue
+
+        # Check every individual valid waypoint so isolated points cannot bypass hazard zones
+        for w_idx in sorted(wp_by_idx):
+            wid, wpt = wp_by_idx[w_idx]
+            if point_in_or_on_polygon_2d(wpt, poly):
+                if len(hazard_violations) < MAX_REPORTED_ERRORS:
+                    hazard_violations.append({"leg": wid, "hazard": hid, "reason": "waypoint_in_or_on_hazard"})
+                _add_err(f"Waypoint '{wid}' lies inside or on hazard polygon '{hid}'.")
+
+        # Check every valid waypoint-to-waypoint leg
+        for id1, id2, a1, a2 in valid_legs:
+            mid = ((a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2)
+            violated_reason: Optional[str] = None
+            if point_in_or_on_polygon_2d(mid, poly):
+                violated_reason = "leg_midpoint_in_or_on_hazard"
+            else:
+                for i in range(n_v):
+                    if segments_intersect_2d(a1, a2, poly[i], poly[(i + 1) % n_v]):
+                        violated_reason = "leg_intersects_hazard_boundary"
+                        break
+            if violated_reason:
+                if len(hazard_violations) < MAX_REPORTED_ERRORS:
+                    hazard_violations.append({"leg": f"{id1}->{id2}", "hazard": hid, "reason": violated_reason})
+                _add_err(f"Mission leg '{id1}->{id2}' violates hazard polygon '{hid}' ({violated_reason}).")
+
+    return {
+        "schema": "guma_devkit_mission/1.0",
+        "command": "mission",
+        "threshold_basis": "synthetic_qa_defaults (verify hazardous-zone Ex certifications, site permits, and physical robot specs before deployment)",
+        "file": path.name,
+        "robot_profile": robot or None,
+        "environment_class": env_cls or None,
+        "require_closed_loop": closed_req,
+        "closed_loop_ok": closed_loop_ok,
+        "loop_closure_error_m": loop_closure_error_m,
+        "estop_tested": estop_tested,
+        "waypoint_count": len(wp_by_idx),
+        "hazard_polygon_count": len(hazards_raw),
+        "hazard_violations": hazard_violations,
+        "passed": len(errors) == 0,
         "errors": errors,
     }

@@ -1,4 +1,4 @@
-"""Comprehensive offline unit tests for guma-unitree-devkit (47 tests, zero external deps)."""
+"""Comprehensive offline unit tests for guma-unitree-devkit (54 tests, zero external deps)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ from guma_devkit.validators import (
     diagnose_candump,
     evaluate_box_episode,
     run_doctor,
+    validate_quadruped_mission,
     validate_semantic_map,
     validate_teleop_frame,
 )
@@ -579,7 +580,7 @@ class TestCLISubprocessExitCodes(unittest.TestCase):
             timeout=20,
         )
 
-    def test_exit_0_across_all_8_subcommands(self) -> None:
+    def test_exit_0_across_all_9_subcommands(self) -> None:
         cmds = [
             ["catalog", "--format", "json"],
             ["doctor", "--dds-xml", str(EXAMPLES_DIR / "sample_cyclonedds.xml"), "--strict"],
@@ -589,6 +590,7 @@ class TestCLISubprocessExitCodes(unittest.TestCase):
             ["bench", str(EXAMPLES_DIR / "sample_box_episode.json"), "--strict"],
             ["can", str(EXAMPLES_DIR / "sample_candump.log"), "--strict"],
             ["brain-v1", str(EXAMPLES_DIR / "sample_brain_plan.json"), "--strict"],
+            ["mission", str(EXAMPLES_DIR / "sample_quadruped_mission.json"), "--strict"],
         ]
         for c in cmds:
             proc = self._run_cli(*c)
@@ -621,6 +623,123 @@ class TestCLISubprocessExitCodes(unittest.TestCase):
         p3 = self._run_cli("can", str(EXAMPLES_DIR / "sample_candump.log"), "--max-gap-ms", "-1", "--strict")
         self.assertEqual(p3.returncode, 2)
         self.assertEqual(json.loads(p3.stdout)["error_code"], "INVALID_LIMIT")
+
+
+
+class TestQuadrupedMissionV110(unittest.TestCase):
+    def test_catalog_includes_all_9_repos_and_mission_filter(self) -> None:
+        all_res = query_catalog()
+        self.assertEqual(all_res["count"], 9)
+        all_names = {r["name"] for r in all_res["repositories"]}
+        self.assertIn("unitree-quadruped-inspection-mission", all_names)
+        self.assertIn("unitree-app-bridge-sdk", all_names)
+        ex_res = query_catalog(robot="b2-ex")
+        ex_names = {r["name"] for r in ex_res["repositories"]}
+        self.assertIn("unitree-quadruped-inspection-mission", ex_names)
+        self.assertIn("guma-unitree-devkit", ex_names)
+
+    def test_sample_quadruped_mission_passes(self) -> None:
+        res = validate_quadruped_mission(EXAMPLES_DIR / "sample_quadruped_mission.json")
+        self.assertTrue(res["passed"])
+        self.assertTrue(res["closed_loop_ok"])
+        self.assertEqual(res["hazard_violations"], [])
+        self.assertEqual(res["waypoint_count"], 5)
+
+    def test_mission_rejects_non_ex_in_zone1_and_non_heavy_in_fire(self) -> None:
+        base = json.loads((EXAMPLES_DIR / "sample_quadruped_mission.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            d1 = dict(base, robot_profile="b2", environment_class="oilfield_zone1")
+            p1 = Path(td) / "b2_zone1.json"
+            p1.write_text(json.dumps(d1), encoding="utf-8")
+            self.assertFalse(validate_quadruped_mission(p1)["passed"])
+
+            d2 = dict(base, robot_profile="as2_w", environment_class="fire_emergency")
+            p2 = Path(td) / "as2w_fire.json"
+            p2.write_text(json.dumps(d2), encoding="utf-8")
+            self.assertFalse(validate_quadruped_mission(p2)["passed"])
+
+    def test_mission_rejects_open_loop_by_default_allows_with_flag(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_quadruped_mission.json").read_text(encoding="utf-8"))
+        doc["waypoints"] = [
+            {"id": "dock_01", "x": 0.0, "y": 0.0},
+            {"id": "valve_n", "x": 12.0, "y": 0.0},
+            {"id": "manifold_e", "x": 12.0, "y": 8.0},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "open_loop.json"
+            p.write_text(json.dumps(doc), encoding="utf-8")
+            self.assertFalse(validate_quadruped_mission(p, require_closed_loop=True)["passed"])
+            res_open = validate_quadruped_mission(p, require_closed_loop=False)
+            self.assertTrue(res_open["passed"])
+            self.assertFalse(res_open["closed_loop_ok"])
+
+    def test_mission_exact_rational_distinguishes_clearance_vs_crossing_and_estop(self) -> None:
+        # 1 + 1e-25 is strictly clear of y=1 in exact rational math, whereas binary float64 rounds it onto y=1 (false contact)
+        raw_clear = (
+            '{"robot_profile":"b2_ex","environment_class":"oilfield_zone1",'
+            '"payload_kg":10,"planned_speed_mps":0.8,"max_slope_deg":10,"battery_reserve_pct":30,"estop_tested":true,'
+            '"waypoints":[{"id":"dock","x":0,"y":1},{"id":"p1","x":10,"y":1},{"id":"p2","x":10,"y":5},{"id":"p3","x":0,"y":5},{"id":"dock","x":0,"y":1}],'
+            '"hazard_polygons":[{"id":"strictly_clear","vertices":[[2,1.0000000000000000000000001],[3,1.0000000000000000000000001],[3,2],[2,2]]}]}'
+        )
+        raw_cross = (
+            '{"robot_profile":"b2_ex","environment_class":"oilfield_zone1",'
+            '"payload_kg":10,"planned_speed_mps":0.8,"max_slope_deg":10,"battery_reserve_pct":30,"estop_tested":false,'
+            '"waypoints":[{"id":"dock","x":0,"y":1},{"id":"p1","x":10,"y":1},{"id":"p2","x":10,"y":5},{"id":"p3","x":0,"y":5},{"id":"dock","x":0,"y":1}],'
+            '"hazard_polygons":[{"id":"grazing","vertices":[[2,0.9999999999999999999999999],[3,0.9999999999999999999999999],[3,2],[2,2]]}]}'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            p_clear = Path(td) / "exact_clear.json"
+            p_clear.write_text(raw_clear, encoding="utf-8")
+            res_clear = validate_quadruped_mission(p_clear)
+            self.assertTrue(res_clear["passed"])
+            self.assertEqual(res_clear["hazard_violations"], [])
+
+            p_cross = Path(td) / "haz_estop.json"
+            p_cross.write_text(raw_cross, encoding="utf-8")
+            res = validate_quadruped_mission(p_cross)
+            self.assertFalse(res["passed"])
+            self.assertGreaterEqual(len(res["hazard_violations"]), 1)
+            self.assertTrue(any("estop_tested" in e for e in res["errors"]))
+
+    def test_mission_rejects_ambiguous_return_id_and_overlong_ids(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_quadruped_mission.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            # Final waypoint reuses dock_01 ID at a far location -> rejected even with require_closed_loop=False
+            d1 = dict(doc)
+            d1["waypoints"] = [
+                {"id": "dock_01", "x": 0.0, "y": 0.0},
+                {"id": "valve_n", "x": 12.0, "y": 0.0},
+                {"id": "dock_01", "x": 12.0, "y": 8.0},
+            ]
+            p1 = Path(td) / "dup_open.json"
+            p1.write_text(json.dumps(d1), encoding="utf-8")
+            self.assertFalse(validate_quadruped_mission(p1, require_closed_loop=False)["passed"])
+
+            # Overlong >128-char hazard ID rejected cleanly without echoing full string into diagnostics
+            d2 = dict(doc)
+            d2["hazard_polygons"] = [
+                {"id": "H" * 300, "vertices": [[3.0, 2.5], [8.0, 2.5], [8.0, 6.0], [3.0, 6.0]]}
+            ]
+            p2 = Path(td) / "long_id.json"
+            p2.write_text(json.dumps(d2), encoding="utf-8")
+            r2 = validate_quadruped_mission(p2)
+            self.assertFalse(r2["passed"])
+            self.assertTrue(all(len(e) < 256 for e in r2["errors"]))
+
+    def test_mission_rejects_malformed_hazard_container_and_over_cap_waypoints(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_quadruped_mission.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            d1 = dict(doc, hazard_polygons="not_a_list")
+            p1 = Path(td) / "bad_hz.json"
+            p1.write_text(json.dumps(d1), encoding="utf-8")
+            self.assertFalse(validate_quadruped_mission(p1)["passed"])
+
+            d2 = dict(doc, waypoints=[{"id": f"w{i}", "x": float(i), "y": 0.0} for i in range(501)])
+            p2 = Path(td) / "too_many_wps.json"
+            p2.write_text(json.dumps(d2), encoding="utf-8")
+            with self.assertRaises(InputValidationError) as ctx:
+                validate_quadruped_mission(p2)
+            self.assertEqual(ctx.exception.code, "BUDGET_EXCEEDED")
 
 
 if __name__ == "__main__":

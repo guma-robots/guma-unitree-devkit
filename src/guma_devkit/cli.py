@@ -17,6 +17,7 @@ from guma_devkit.validators import (
     diagnose_candump,
     evaluate_box_episode,
     run_doctor,
+    validate_quadruped_mission,
     validate_semantic_map,
     validate_teleop_frame,
 )
@@ -124,6 +125,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_br.add_argument("--strict", action="store_true", help="Exit 1 if audit fails.")
     p_br.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
 
+    # 9. mission
+    p_mis = sub.add_parser("mission", help="Validate an industrial quadruped inspection mission (B2/B2-Ex/As2-W/Go2-W).")
+    p_mis.add_argument("file", type=Path, help="Path to quadruped inspection mission JSON file.")
+    p_mis.add_argument("--allow-open-loop", action="store_true", help="Allow one-way open-loop missions (default requires dock-to-dock closure <= 0.05 m).")
+    p_mis.add_argument("--strict", action="store_true", help="Exit 1 if validation fails.")
+    p_mis.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
     return parser
 
 
@@ -162,6 +170,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
         elif cmd == "brain-v1":
             res = audit_skill_plan(args.file, read_only=(not args.allow_motion))
+        elif cmd == "mission":
+            res = validate_quadruped_mission(args.file, require_closed_loop=(not args.allow_open_loop))
         else:
             raise InputValidationError("UNKNOWN_SUBCOMMAND", f"Unknown subcommand: {cmd}")
 
