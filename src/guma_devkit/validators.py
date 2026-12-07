@@ -1,0 +1,1151 @@
+"""Offline fail-closed validators and diagnostics for all guma CLI subcommands.
+
+All functions are pure Python stdlib, strictly read-only, never open sockets,
+and never send live actuator or CAN frames. Numeric profile thresholds are
+synthetic offline QA defaults; physical robot deployment remains PENDING until
+verified against vendor SKU specs, unitree_mujoco, wired E-stop, and gantry.
+"""
+
+from __future__ import annotations
+
+import decimal
+import math
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from fractions import Fraction
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from guma_devkit.catalog import ECOSYSTEM_REPOS
+from guma_devkit.safety import (
+    MAX_COORD_ABS,
+    InputValidationError,
+    is_finite_number,
+    is_safe_local_subdir,
+    load_json_object,
+    normalize_float,
+    point_in_or_on_polygon_2d,
+    read_text_bounded,
+    require_strict_bool,
+    safe_vector_norm,
+    segments_intersect_2d,
+    smbus_crc8,
+    validate_limit,
+    validate_local_directory,
+    validate_simple_polygon_2d,
+)
+
+# ---------------------------------------------------------------------------
+# 1. guma doctor — offline SDK2 / ROS 2 / CycloneDDS 0.10.2 host diagnostics
+# ---------------------------------------------------------------------------
+
+SUPPORTED_RMW_VALUES = {"rmw_cyclonedds_cpp"}
+XML_FORBIDDEN_RE = re.compile(r"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+ALLOWED_DDS_NAMESPACES = {"", "https://cdds.io/config"}
+
+
+def _local_tag(tag: str) -> Tuple[str, str]:
+    if tag.startswith("{") and "}" in tag:
+        ns, local = tag[1:].split("}", 1)
+        return ns, local
+    return "", tag
+
+
+def _parse_dds_duration_ms(raw: str) -> Optional[float]:
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(us|ms|s)\s*$", raw, re.IGNORECASE)
+    if not m:
+        return None
+    try:
+        val = float(m.group(1))
+    except (OverflowError, ValueError):
+        return None
+    if not math.isfinite(val) or val <= 0.0:
+        return None
+    unit = m.group(2).lower()
+    if unit == "us":
+        return val / 1000.0
+    if unit == "ms":
+        return val
+    return val * 1000.0
+
+
+def run_doctor(
+    dds_xml: Optional[Path] = None,
+    workspace: Optional[Path] = None,
+    env: Optional[Dict[str, str]] = None,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Run strictly read-only offline diagnostics for Python, ROS 2 env, and CycloneDDS 0.10.2 XML."""
+    e = dict(os.environ) if env is None else dict(env)
+    checks: List[Dict[str, Any]] = []
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    py_ok = sys.version_info >= (3, 10)
+    checks.append({
+        "id": "python_version",
+        "passed": py_ok,
+        "detail": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro} (requires >=3.10)",
+    })
+    if not py_ok:
+        errors.append("Python >= 3.10 is required.")
+
+    # Strict ASCII digit check avoids ValueError on non-ASCII Unicode digits
+    ros_domain_raw = (e.get("ROS_DOMAIN_ID") or "").strip()
+    if ros_domain_raw:
+        if ros_domain_raw.isascii() and ros_domain_raw.isdigit() and len(ros_domain_raw) <= 3 and 0 <= int(ros_domain_raw) <= 101:
+            checks.append({"id": "ros_domain_id", "passed": True, "detail": f"ROS_DOMAIN_ID={ros_domain_raw} (valid 0..101)"})
+        else:
+            checks.append({"id": "ros_domain_id", "passed": False, "detail": "Invalid ROS_DOMAIN_ID (must be ASCII integer 0..101)"})
+            errors.append("Invalid ROS_DOMAIN_ID (must be ASCII integer 0..101).")
+    else:
+        checks.append({"id": "ros_domain_id", "passed": True, "detail": "ROS_DOMAIN_ID unset (defaults to 0)"})
+
+    rmw = (e.get("RMW_IMPLEMENTATION") or "").strip()
+    if not rmw:
+        checks.append({
+            "id": "rmw_implementation",
+            "passed": True,
+            "detail": "unset (recommend rmw_cyclonedds_cpp for Unitree SDK2/ROS 2)",
+        })
+    elif rmw in SUPPORTED_RMW_VALUES:
+        checks.append({"id": "rmw_implementation", "passed": True, "detail": f"{rmw} (supported)"})
+    else:
+        checks.append({"id": "rmw_implementation", "passed": False, "detail": "Unsupported RMW_IMPLEMENTATION (expected rmw_cyclonedds_cpp)"})
+        errors.append("Unsupported RMW_IMPLEMENTATION (expected 'rmw_cyclonedds_cpp').")
+
+    # Inspect CycloneDDS XML (explicit --dds-xml or CYCLONEDDS_URI)
+    xml_text: Optional[str] = None
+    xml_source_label: Optional[str] = None
+    uri = (e.get("CYCLONEDDS_URI") or "").strip()
+
+    if dds_xml is not None:
+        xml_source_label = dds_xml.name
+        xml_text = read_text_bounded(dds_xml, root_dir=root_dir)
+    elif uri:
+        if uri.startswith("file://"):
+            uri_path = Path(uri[len("file://"):])
+            xml_source_label = uri_path.name or "CYCLONEDDS_URI"
+            xml_text = read_text_bounded(uri_path, root_dir=root_dir)
+        elif uri.lstrip().startswith("<"):
+            xml_source_label = "CYCLONEDDS_URI(inline)"
+            xml_text = uri
+        else:
+            checks.append({"id": "cyclonedds_xml", "passed": False, "detail": "Unsupported CYCLONEDDS_URI scheme (expected file:// or inline XML)"})
+            errors.append("Unsupported CYCLONEDDS_URI format (expected file:// or inline <CycloneDDS> XML).")
+
+    if xml_text is not None:
+        dds_errs: List[str] = []
+        if XML_FORBIDDEN_RE.search(xml_text):
+            dds_errs.append("XML DOCTYPE/ENTITY declarations are forbidden.")
+        else:
+            try:
+                root = ET.fromstring(xml_text)
+            except ET.ParseError:
+                dds_errs.append("Malformed XML syntax in CycloneDDS config.")
+                root = None
+
+            if root is not None:
+                ns, local = _local_tag(root.tag)
+                if local != "CycloneDDS":
+                    dds_errs.append(f"Expected <CycloneDDS> root element, got <{local}>.")
+                if ns not in ALLOWED_DDS_NAMESPACES:
+                    dds_errs.append("Unsupported XML namespace on <CycloneDDS>.")
+
+                # Enforce consistent namespace across all descendants
+                for elem in root.iter():
+                    ens, _ = _local_tag(elem.tag)
+                    if ens != ns:
+                        dds_errs.append("Mixed or unsupported XML namespace inside <CycloneDDS>.")
+                        break
+
+                if root.attrib:
+                    dds_errs.append("Unexpected attributes on <CycloneDDS> root element.")
+                if (root.text or "").strip():
+                    dds_errs.append("Unexpected character data inside <CycloneDDS> container.")
+
+                domains = []
+                for child in root:
+                    if (child.tail or "").strip():
+                        dds_errs.append("Unexpected mixed text inside <CycloneDDS> container.")
+                    _, clocal = _local_tag(child.tag)
+                    if clocal == "Domain":
+                        domains.append(child)
+                    else:
+                        dds_errs.append(f"Unsupported child element under <CycloneDDS>: <{clocal}>.")
+
+                if not domains:
+                    dds_errs.append("Missing <Domain> child under <CycloneDDS>.")
+                else:
+                    size_re = re.compile(r"^(\d{1,12})(?:\s*(?:B|KiB|MiB|kB|MB))?$")
+                    allowed_ni_attrs = {"name", "address", "autodetermine", "priority", "multicast", "prefer_multicast", "presence_required"}
+
+                    def _check_container_text(el: ET.Element, label: str) -> None:
+                        if (el.text or "").strip():
+                            dds_errs.append(f"{label} container must not contain character text.")
+                        for ch in el:
+                            if (ch.tail or "").strip():
+                                dds_errs.append(f"{label} container must not contain mixed text.")
+
+                    def _check_no_attrs(el: ET.Element, label: str) -> None:
+                        if el.attrib:
+                            dds_errs.append(f"{label} does not allow attributes ({sorted(el.attrib)}).")
+
+                    for d_idx, dom in enumerate(domains):
+                        extra_dom_attrs = set(dom.attrib.keys()) - {"id"}
+                        if extra_dom_attrs:
+                            dds_errs.append(f"Domain[{d_idx}] has unsupported attributes {sorted(extra_dom_attrs)}.")
+                        if "id" in dom.attrib:
+                            dom_id = dom.attrib["id"].strip().lower()
+                            valid_did = dom_id == "any" or (dom_id.isascii() and dom_id.isdigit() and len(dom_id) <= 3 and 0 <= int(dom_id) <= 232)
+                            if not valid_did:
+                                dds_errs.append(f"Domain[{d_idx}] invalid id attribute (expected 'any' or 0..232).")
+                        _check_container_text(dom, f"Domain[{d_idx}]")
+
+                        allowed_dom_children = {"General", "Discovery"}
+                        for child in dom:
+                            _, clocal = _local_tag(child.tag)
+                            if clocal not in allowed_dom_children:
+                                dds_errs.append(
+                                    f"Domain[{d_idx}] contains <{clocal}> outside the validated CycloneDDS 0.10.2 offline subset (General, Discovery)."
+                                )
+
+                        gens = [c for c in dom if _local_tag(c.tag)[1] == "General"]
+                        if len(gens) > 1:
+                            dds_errs.append(f"Domain[{d_idx}] contains multiple <General> elements.")
+                        gen = gens[0] if gens else None
+                        if gen is not None:
+                            _check_no_attrs(gen, f"Domain[{d_idx}]/General")
+                            _check_container_text(gen, f"Domain[{d_idx}]/General")
+                            allowed_gen = {"Interfaces", "AllowMulticast", "MaxMessageSize", "FragmentSize", "Transport"}
+                            gen_seen: Dict[str, int] = {}
+                            for gc in gen:
+                                _, glocal = _local_tag(gc.tag)
+                                if glocal not in allowed_gen:
+                                    dds_errs.append(f"Domain[{d_idx}]/General contains unsupported element <{glocal}>.")
+                                    continue
+                                gen_seen[glocal] = gen_seen.get(glocal, 0) + 1
+                                if gen_seen[glocal] > 1:
+                                    dds_errs.append(f"Domain[{d_idx}]/General contains duplicate <{glocal}> element.")
+                                    continue
+                                if glocal == "Interfaces":
+                                    _check_no_attrs(gc, f"Domain[{d_idx}]/General/Interfaces")
+                                    _check_container_text(gc, f"Domain[{d_idx}]/General/Interfaces")
+                                    net_ifaces = []
+                                    legacy_ifaces = []
+                                    for ic in gc:
+                                        _, ilocal = _local_tag(ic.tag)
+                                        if ilocal == "NetworkInterface":
+                                            extra_ni = set(ic.attrib.keys()) - allowed_ni_attrs
+                                            if extra_ni:
+                                                dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface has unsupported attributes {sorted(extra_ni)}.")
+                                            if list(ic) or bool(ic.text):
+                                                dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface must be an empty element.")
+                                            net_ifaces.append(ic)
+                                        elif ilocal == "NetworkInterfaceAddress":
+                                            _check_no_attrs(ic, f"Domain[{d_idx}]/General/Interfaces/NetworkInterfaceAddress")
+                                            if list(ic) or not (ic.text or "").strip():
+                                                dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterfaceAddress must be a non-empty leaf element.")
+                                            legacy_ifaces.append(ic)
+                                        else:
+                                            dds_errs.append(f"Domain[{d_idx}]/General/Interfaces contains unsupported element <{ilocal}>.")
+                                    if net_ifaces:
+                                        for ni in net_ifaces:
+                                            if not (ni.attrib.get("name") or ni.attrib.get("address") or ni.attrib.get("autodetermine")):
+                                                dds_errs.append("<NetworkInterface> must specify 'name', 'address', or 'autodetermine'.")
+                                    elif legacy_ifaces:
+                                        warnings.append("Legacy <NetworkInterfaceAddress> detected; CycloneDDS 0.10.2 prefers <NetworkInterface name='...'/>.")
+                                    else:
+                                        warnings.append("<Interfaces> has no <NetworkInterface> entry; multi-NIC hosts may bind the wrong adapter.")
+                                elif glocal == "AllowMulticast":
+                                    _check_no_attrs(gc, f"Domain[{d_idx}]/General/AllowMulticast")
+                                    val = (gc.text or "").strip().lower()
+                                    if list(gc) or val not in {"default", "true", "false", "spdp", "asm", "ssm"}:
+                                        dds_errs.append(f"Domain[{d_idx}]/General/AllowMulticast has invalid value.")
+                                elif glocal == "Transport":
+                                    _check_no_attrs(gc, f"Domain[{d_idx}]/General/Transport")
+                                    val = (gc.text or "").strip().lower()
+                                    if list(gc) or val not in {"default", "udp", "udp6", "tcp", "tcp6", "raweth"}:
+                                        dds_errs.append(f"Domain[{d_idx}]/General/Transport has invalid value.")
+                                elif glocal in {"MaxMessageSize", "FragmentSize"}:
+                                    _check_no_attrs(gc, f"Domain[{d_idx}]/General/{glocal}")
+                                    val = (gc.text or "").strip()
+                                    m_sz = size_re.fullmatch(val)
+                                    if list(gc) or not m_sz or int(m_sz.group(1)) <= 0:
+                                        dds_errs.append(f"Domain[{d_idx}]/General/{glocal} must be a positive byte size (<=12 digits).")
+                            if "Interfaces" not in gen_seen:
+                                warnings.append("CycloneDDS config omits Domain/General/Interfaces; multi-NIC hosts may bind the wrong adapter.")
+                        else:
+                            warnings.append("CycloneDDS config omits Domain/General; multi-NIC hosts may bind the wrong adapter.")
+
+                        discs = [c for c in dom if _local_tag(c.tag)[1] == "Discovery"]
+                        if len(discs) > 1:
+                            dds_errs.append(f"Domain[{d_idx}] contains multiple <Discovery> elements.")
+                        disc = discs[0] if discs else None
+                        if disc is not None:
+                            _check_no_attrs(disc, f"Domain[{d_idx}]/Discovery")
+                            _check_container_text(disc, f"Domain[{d_idx}]/Discovery")
+                            allowed_disc = {"ParticipantIndex", "LeaseDuration", "Peers", "MaxAutoParticipantIndex", "EnableTopicDiscoveryEndpoints"}
+                            disc_seen: Dict[str, int] = {}
+                            for dc in disc:
+                                _, dlocal = _local_tag(dc.tag)
+                                if dlocal not in allowed_disc:
+                                    dds_errs.append(f"Domain[{d_idx}]/Discovery contains unsupported element <{dlocal}>.")
+                                    continue
+                                disc_seen[dlocal] = disc_seen.get(dlocal, 0) + 1
+                                if disc_seen[dlocal] > 1:
+                                    dds_errs.append(f"Domain[{d_idx}]/Discovery contains duplicate <{dlocal}> element.")
+                                    continue
+                                if dlocal == "LeaseDuration":
+                                    _check_no_attrs(dc, f"Domain[{d_idx}]/Discovery/LeaseDuration")
+                                    lease_raw = (dc.text or "").strip()
+                                    lease_ms = None if list(dc) else _parse_dds_duration_ms(lease_raw)
+                                    if lease_ms is None:
+                                        dds_errs.append(f"Domain[{d_idx}] malformed <LeaseDuration> (expected positive finite number with us/ms/s unit).")
+                                    elif lease_ms > 5000.0:
+                                        warnings.append("LeaseDuration exceeds 5000 ms; long leases can delay stale-session recovery.")
+                                elif dlocal == "ParticipantIndex":
+                                    _check_no_attrs(dc, f"Domain[{d_idx}]/Discovery/ParticipantIndex")
+                                    val = (dc.text or "").strip().lower()
+                                    valid_pi = val in {"auto", "none"} or (val.isascii() and val.isdigit() and len(val) <= 9)
+                                    if list(dc) or not valid_pi:
+                                        dds_errs.append(f"Domain[{d_idx}]/Discovery/ParticipantIndex must be 'auto', 'none', or a non-negative integer (<=9 digits).")
+                                elif dlocal == "MaxAutoParticipantIndex":
+                                    _check_no_attrs(dc, f"Domain[{d_idx}]/Discovery/MaxAutoParticipantIndex")
+                                    val = (dc.text or "").strip()
+                                    if list(dc) or not (val.isascii() and val.isdigit() and len(val) <= 9 and int(val) > 0):
+                                        dds_errs.append(f"Domain[{d_idx}]/Discovery/MaxAutoParticipantIndex must be a positive integer (<=9 digits).")
+                                elif dlocal == "EnableTopicDiscoveryEndpoints":
+                                    _check_no_attrs(dc, f"Domain[{d_idx}]/Discovery/EnableTopicDiscoveryEndpoints")
+                                    val = (dc.text or "").strip().lower()
+                                    if list(dc) or val not in {"true", "false"}:
+                                        dds_errs.append(f"Domain[{d_idx}]/Discovery/EnableTopicDiscoveryEndpoints must be 'true' or 'false'.")
+                                elif dlocal == "Peers":
+                                    _check_no_attrs(dc, f"Domain[{d_idx}]/Discovery/Peers")
+                                    _check_container_text(dc, f"Domain[{d_idx}]/Discovery/Peers")
+                                    for pc in dc:
+                                        _, plocal = _local_tag(pc.tag)
+                                        extra_peer_attrs = set(pc.attrib.keys()) - {"address"}
+                                        if plocal != "Peer" or extra_peer_attrs or list(pc) or bool(pc.text) or not (pc.attrib.get("address") or "").strip():
+                                            dds_errs.append(f"Domain[{d_idx}]/Discovery/Peers only allows empty <Peer address='...'/> elements.")
+
+        if dds_errs:
+            checks.append({"id": "cyclonedds_xml", "passed": False, "detail": f"CycloneDDS 0.10.2 subset validation failed ({xml_source_label})"})
+            errors.extend(dds_errs)
+        else:
+            checks.append({"id": "cyclonedds_xml", "passed": True, "detail": f"Valid CycloneDDS 0.10.2 supported-subset XML ({xml_source_label})"})
+    elif not uri:
+        checks.append({"id": "cyclonedds_xml", "passed": True, "detail": "No --dds-xml or CYCLONEDDS_URI supplied (skipped)"})
+
+    ws_summary = None
+    if workspace is not None:
+        ws = validate_local_directory(workspace)
+        present = [r["name"] for r in ECOSYSTEM_REPOS if is_safe_local_subdir(ws, r["name"])]
+        ws_summary = {"workspace_name": ws.name, "present_count": len(present), "present_repos": present}
+        checks.append({
+            "id": "workspace_repos",
+            "passed": True,
+            "detail": f"Detected {len(present)}/{len(ECOSYSTEM_REPOS)} GUMA Robots sibling repos in workspace",
+        })
+
+    return {
+        "schema": "guma_devkit_doctor/1.0",
+        "command": "doctor",
+        "passed": len(errors) == 0,
+        "errors": errors,
+        "warnings": warnings,
+        "checks": checks,
+        "workspace_summary": ws_summary,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2. guma map — Open 9-Layer Semantic Map (L1-L9) offline validator
+# ---------------------------------------------------------------------------
+
+REQUIRED_MAP_LAYERS = [f"L{i}" for i in range(1, 10)]
+MAX_MAP_NODES = 2000
+MAX_MAP_EDGES = 5000
+MAX_MAP_FENCES = 200
+MAX_SINGLE_POLYGON_VERTICES = 256
+MAX_MAP_VERTICES_TOTAL = 4000
+MAX_GEOM_OPS = 250_000
+MAX_REPORTED_ERRORS = 100
+
+
+def validate_semantic_map(path: Path, root_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Validate an Open 9-Layer Semantic Map JSON using exact decimal->Fraction coordinates (zero float rounding)."""
+    doc = load_json_object(path, root_dir=root_dir, parse_exact_decimals=True)
+    max_coord_frac = Fraction(int(MAX_COORD_ABS))
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    def _add_err(msg: str) -> None:
+        if len(errors) < MAX_REPORTED_ERRORS:
+            errors.append(msg)
+        elif len(errors) == MAX_REPORTED_ERRORS:
+            errors.append(f"Diagnostic error limit ({MAX_REPORTED_ERRORS}) reached; remaining errors truncated.")
+
+    layers = doc.get("layers")
+    if not isinstance(layers, dict):
+        raise InputValidationError("MISSING_LAYERS", "Map JSON must contain a 'layers' object (L1..L9).")
+
+    missing_layers = [lid for lid in REQUIRED_MAP_LAYERS if lid not in layers]
+    if missing_layers:
+        _add_err(f"Missing required semantic layers: {missing_layers}")
+
+    for lid in REQUIRED_MAP_LAYERS:
+        if lid in layers and not isinstance(layers[lid], dict):
+            _add_err(f"Layer '{lid}' must be a JSON object.")
+
+    # Strict L5 road-graph container checks (H1: never silently coerce malformed L5 to empty)
+    l5 = layers.get("L5")
+    nodes_raw: List[Any] = []
+    edges_raw: List[Any] = []
+    if isinstance(l5, dict):
+        if "nodes" not in l5 or not isinstance(l5.get("nodes"), list):
+            _add_err("Layer 'L5' must contain a 'nodes' list.")
+        else:
+            nodes_raw = l5["nodes"]
+        if "edges" not in l5 or not isinstance(l5.get("edges"), list):
+            _add_err("Layer 'L5' must contain an 'edges' list.")
+        else:
+            edges_raw = l5["edges"]
+
+    if len(nodes_raw) > MAX_MAP_NODES:
+        raise InputValidationError("BUDGET_EXCEEDED", f"L5 node count ({len(nodes_raw)}) exceeds cap ({MAX_MAP_NODES}).")
+    if len(edges_raw) > MAX_MAP_EDGES:
+        raise InputValidationError("BUDGET_EXCEEDED", f"L5 edge count ({len(edges_raw)}) exceeds cap ({MAX_MAP_EDGES}).")
+
+    node_coords: Dict[str, Tuple[Fraction, Fraction]] = {}
+    for idx, node in enumerate(nodes_raw):
+        if not isinstance(node, dict):
+            _add_err(f"L5.nodes[{idx}] must be an object.")
+            continue
+        nid = str(node.get("id") or "").strip() if isinstance(node.get("id"), str) else ""
+        if not nid:
+            _add_err(f"L5.nodes[{idx}] missing non-empty string 'id'.")
+            continue
+        if nid in node_coords:
+            _add_err(f"Duplicate road-node ID in L5: '{nid}'")
+            continue
+        x, y = node.get("x"), node.get("y")
+        if not (is_finite_number(x) and is_finite_number(y)):
+            _add_err(f"L5 node '{nid}' has non-finite coordinates.")
+            continue
+        fx, fy = Fraction(x), Fraction(y)
+        if abs(fx) > max_coord_frac or abs(fy) > max_coord_frac:
+            _add_err(f"L5 node '{nid}' coordinates exceed +/-{int(MAX_COORD_ABS)} m bound.")
+            continue
+        node_coords[nid] = (fx, fy)
+
+    valid_edges: List[Tuple[str, str]] = []
+    for idx, edge in enumerate(edges_raw):
+        if not isinstance(edge, dict):
+            _add_err(f"L5.edges[{idx}] must be an object.")
+            continue
+        u = edge.get("from").strip() if isinstance(edge.get("from"), str) else ""
+        v = edge.get("to").strip() if isinstance(edge.get("to"), str) else ""
+        if u not in node_coords or v not in node_coords:
+            _add_err(f"L5.edges[{idx}] references unknown node.")
+            continue
+        if u == v:
+            _add_err(f"L5.edges[{idx}] is a zero-length self-loop on '{u}'.")
+            continue
+        valid_edges.append((u, v))
+
+    # Strict L7 keep-out polygons container checks
+    l7 = layers.get("L7")
+    fences_raw: List[Any] = []
+    if isinstance(l7, dict):
+        if "keep_out_polygons" not in l7 or not isinstance(l7.get("keep_out_polygons"), list):
+            _add_err("Layer 'L7' must contain a 'keep_out_polygons' list.")
+        else:
+            fences_raw = l7["keep_out_polygons"]
+
+    if len(fences_raw) > MAX_MAP_FENCES:
+        raise InputValidationError("BUDGET_EXCEEDED", f"L7 fence count ({len(fences_raw)}) exceeds cap ({MAX_MAP_FENCES}).")
+
+    fence_violations: List[Dict[str, str]] = []
+    total_vertices = 0
+    geom_ops = 0
+
+    for f_idx, fence in enumerate(fences_raw):
+        if not isinstance(fence, dict):
+            _add_err(f"L7.keep_out_polygons[{f_idx}] must be an object.")
+            continue
+        fid = fence.get("id").strip() if isinstance(fence.get("id"), str) and fence.get("id").strip() else f"fence_{f_idx}"
+        pts_raw = fence.get("vertices")
+        if not isinstance(pts_raw, list) or len(pts_raw) < 3:
+            _add_err(f"L7 fence '{fid}' must have >= 3 vertices.")
+            continue
+        if len(pts_raw) > MAX_SINGLE_POLYGON_VERTICES:
+            raise InputValidationError(
+                "BUDGET_EXCEEDED",
+                f"L7 fence '{fid}' has {len(pts_raw)} vertices, exceeding per-polygon cap ({MAX_SINGLE_POLYGON_VERTICES}).",
+            )
+        total_vertices += len(pts_raw)
+        if total_vertices > MAX_MAP_VERTICES_TOTAL:
+            raise InputValidationError("BUDGET_EXCEEDED", f"Total L7 vertices exceed cap ({MAX_MAP_VERTICES_TOTAL}).")
+
+        poly: List[Tuple[Fraction, Fraction]] = []
+        poly_ok = True
+        for p_idx, pt in enumerate(pts_raw):
+            if not isinstance(pt, (list, tuple)) or len(pt) != 2 or not (is_finite_number(pt[0]) and is_finite_number(pt[1])):
+                _add_err(f"L7 fence '{fid}' vertex[{p_idx}] must be [x, y] finite coordinates.")
+                poly_ok = False
+                break
+            px, py = Fraction(pt[0]), Fraction(pt[1])
+            if abs(px) > max_coord_frac or abs(py) > max_coord_frac:
+                _add_err(f"L7 fence '{fid}' vertex[{p_idx}] exceeds +/-{int(MAX_COORD_ABS)} m bound.")
+                poly_ok = False
+                break
+            poly.append((px, py))
+        if not poly_ok:
+            continue
+
+        # Charge exact O(n^2) ring self-intersection budget BEFORE running validation
+        n_v = len(poly)
+        geom_ops += (n_v * max(n_v - 3, 0)) // 2 + n_v
+        if geom_ops > MAX_GEOM_OPS:
+            raise InputValidationError("BUDGET_EXCEEDED", f"Map geometry check budget ({MAX_GEOM_OPS} ops) exceeded during ring validation.")
+
+        ring_err = validate_simple_polygon_2d(poly)
+        if ring_err:
+            _add_err(f"L7 fence '{fid}' invalid ring: {ring_err}.")
+            continue
+
+        for u, v in valid_edges:
+            a1, a2 = node_coords[u], node_coords[v]
+            mid = ((a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2)
+            # Charge full cost of 3 point-in-polygon traversals (2*n each) + 1 boundary scan (n) = 7*n
+            geom_ops += 7 * n_v
+            if geom_ops > MAX_GEOM_OPS:
+                raise InputValidationError("BUDGET_EXCEEDED", f"Map geometry check budget ({MAX_GEOM_OPS} ops) exceeded.")
+
+            violated_reason: Optional[str] = None
+            if point_in_or_on_polygon_2d(a1, poly) or point_in_or_on_polygon_2d(a2, poly) or point_in_or_on_polygon_2d(mid, poly):
+                violated_reason = "contained_in_or_on_fence"
+            else:
+                for i in range(len(poly)):
+                    b1 = poly[i]
+                    b2 = poly[(i + 1) % len(poly)]
+                    if segments_intersect_2d(a1, a2, b1, b2):
+                        violated_reason = "intersects_fence_boundary"
+                        break
+
+            if violated_reason:
+                if len(fence_violations) < MAX_REPORTED_ERRORS:
+                    fence_violations.append({"edge": f"{u}->{v}", "fence": fid, "reason": violated_reason})
+                _add_err(f"Road edge '{u}->{v}' violates keep-out fence '{fid}' ({violated_reason}).")
+
+    if not node_coords:
+        warnings.append("L5 road graph has 0 nodes.")
+
+    return {
+        "schema": "guma_devkit_map/1.0",
+        "command": "map",
+        "file": path.name,
+        "passed": len(errors) == 0,
+        "layers_present": sorted(k for k in layers.keys() if k in REQUIRED_MAP_LAYERS),
+        "node_count": len(node_coords),
+        "edge_count": len(valid_edges),
+        "fence_count": len(fences_raw),
+        "fence_crossings": fence_violations,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 3. guma teleop — Single-Frame 6-DoF Teleop Snapshot Pre-Flight Validator
+# ---------------------------------------------------------------------------
+
+def validate_teleop_frame(
+    path: Path,
+    max_linear_mps: float = 1.5,
+    max_angular_rps: float = 2.0,
+    safety_scale: float = 0.90,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Validate one serialized 6-DoF teleop snapshot with strict threshold & E-stop guards."""
+    lim_lin = validate_limit(max_linear_mps, "max_linear_mps", min_value=0.0, max_value=10.0, allow_min_equal=False)
+    lim_ang = validate_limit(max_angular_rps, "max_angular_rps", min_value=0.0, max_value=20.0, allow_min_equal=False)
+    scale = validate_limit(safety_scale, "safety_scale", min_value=0.0, max_value=1.0, allow_min_equal=False)
+
+    doc = load_json_object(path, root_dir=root_dir)
+    errors: List[str] = []
+
+    ts = doc.get("timestamp_s")
+    if not is_finite_number(ts) or float(ts) < 0.0:
+        errors.append("Field 'timestamp_s' must be a finite non-negative number.")
+
+    try:
+        dead_man = require_strict_bool(doc.get("dead_man"), "dead_man")
+    except InputValidationError as exc:
+        errors.append(exc.message)
+        dead_man = False
+
+    try:
+        estop = require_strict_bool(doc.get("estop"), "estop")
+    except InputValidationError as exc:
+        errors.append(exc.message)
+        estop = True  # Fail-closed to latched E-stop
+
+    pose = doc.get("pose_6dof")
+    quat_norm: Optional[float] = None
+    if not isinstance(pose, dict):
+        errors.append("Missing 'pose_6dof' object.")
+    else:
+        pos = pose.get("position")
+        quat = pose.get("quaternion_xyzw")
+        if not isinstance(pos, list) or len(pos) != 3 or not all(is_finite_number(v) for v in pos):
+            errors.append("'pose_6dof.position' must be 3 finite numbers [x, y, z].")
+        if not isinstance(quat, list) or len(quat) != 4 or not all(is_finite_number(v) for v in quat):
+            errors.append("'pose_6dof.quaternion_xyzw' must be 4 finite numbers [x, y, z, w].")
+        else:
+            try:
+                quat_norm = safe_vector_norm([float(v) for v in quat], "pose_6dof.quaternion_xyzw")
+                if abs(quat_norm - 1.0) > 1e-3:
+                    errors.append(f"Quaternion is not unit-normalized (norm={quat_norm:.6f}).")
+            except InputValidationError as exc:
+                errors.append(exc.message)
+
+    vel = doc.get("velocity")
+    eff_lin_cap = normalize_float(lim_lin * scale)
+    eff_ang_cap = normalize_float(lim_ang * scale)
+    lin_mag: Optional[float] = None
+    ang_mag: Optional[float] = None
+    if not isinstance(vel, dict):
+        errors.append("Missing 'velocity' object.")
+    else:
+        lv = vel.get("linear_mps")
+        av = vel.get("angular_rps")
+        if not isinstance(lv, list) or len(lv) != 3 or not all(is_finite_number(v) for v in lv):
+            errors.append("'velocity.linear_mps' must be 3 finite numbers.")
+        else:
+            try:
+                lin_mag = safe_vector_norm([float(v) for v in lv], "velocity.linear_mps")
+                if lin_mag > eff_lin_cap + 1e-9:
+                    errors.append(f"Linear velocity {lin_mag:.3f} m/s exceeds scaled cap {eff_lin_cap:.3f} m/s.")
+            except InputValidationError as exc:
+                errors.append(exc.message)
+        if not isinstance(av, list) or len(av) != 3 or not all(is_finite_number(v) for v in av):
+            errors.append("'velocity.angular_rps' must be 3 finite numbers.")
+        else:
+            try:
+                ang_mag = safe_vector_norm([float(v) for v in av], "velocity.angular_rps")
+                if ang_mag > eff_ang_cap + 1e-9:
+                    errors.append(f"Angular velocity {ang_mag:.3f} rad/s exceeds scaled cap {eff_ang_cap:.3f} rad/s.")
+            except InputValidationError as exc:
+                errors.append(exc.message)
+
+    snapshot_motion_permitted = (not estop) and dead_man and (len(errors) == 0)
+    return {
+        "schema": "guma_devkit_teleop/1.0",
+        "command": "teleop",
+        "scope_note": "Single-frame offline snapshot check; live signal freshness and hardware E-stop latching require runtime enforcement.",
+        "file": path.name,
+        "passed": len(errors) == 0,
+        "estop_latched": estop,
+        "dead_man_active": dead_man,
+        "motion_permitted": snapshot_motion_permitted,
+        "effective_command_state": "ACTIVE_WITHIN_SCALED_ENVELOPE" if snapshot_motion_permitted else "ZERO_VELOCITY_HOLD",
+        "quaternion_norm": round(quat_norm, 6) if quat_norm is not None else None,
+        "linear_speed_mps": round(lin_mag, 4) if lin_mag is not None else None,
+        "angular_speed_rps": round(ang_mag, 4) if ang_mag is not None else None,
+        "caps_scaled": {"linear_mps": round(eff_lin_cap, 4), "angular_rps": round(eff_ang_cap, 4), "safety_scale": scale},
+        "errors": errors,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. guma retarget — Humanoid Motion Descriptor Synthetic QA Default Gate
+# ---------------------------------------------------------------------------
+
+# Synthetic offline QA defaults (not vendor-certified hardware ratings; confirm against model SKU sheets)
+SYNTHETIC_RETARGET_QA_DEFAULTS: Dict[str, Dict[str, float]] = {
+    "g1_edu": {"dof": 29, "default_joint_vel_rps": 12.0, "default_joint_torque_nm": 120.0},
+    "h2_x": {"dof": 31, "default_joint_vel_rps": 10.0, "default_joint_torque_nm": 180.0},
+}
+
+
+def audit_motion_descriptor(
+    path: Path,
+    safety_scale: float = 0.90,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Audit a humanoid motion descriptor against synthetic QA default velocity & torque envelopes."""
+    scale = validate_limit(safety_scale, "safety_scale", min_value=0.0, max_value=1.0, allow_min_equal=False)
+    doc = load_json_object(path, root_dir=root_dir)
+    errors: List[str] = []
+
+    robot = doc.get("robot_profile").strip().lower() if isinstance(doc.get("robot_profile"), str) else ""
+    if robot not in SYNTHETIC_RETARGET_QA_DEFAULTS:
+        errors.append(f"Unsupported robot_profile; expected one of {sorted(SYNTHETIC_RETARGET_QA_DEFAULTS)}.")
+        limits = SYNTHETIC_RETARGET_QA_DEFAULTS["g1_edu"]
+    else:
+        limits = SYNTHETIC_RETARGET_QA_DEFAULTS[robot]
+
+    fps = doc.get("fps")
+    if not is_finite_number(fps) or not (20.0 <= float(fps) <= 240.0):
+        errors.append("Field 'fps' must be a finite number within [20, 240].")
+
+    dof = doc.get("dof")
+    if isinstance(dof, bool) or not isinstance(dof, int) or dof != int(limits["dof"]):
+        errors.append(f"Field 'dof' must equal {int(limits['dof'])} for profile '{robot or 'unknown'}'.")
+
+    vel_cap = normalize_float(limits["default_joint_vel_rps"] * scale)
+    trq_cap = normalize_float(limits["default_joint_torque_nm"] * scale)
+
+    peak_vel = doc.get("peak_joint_vel_rps")
+    if not is_finite_number(peak_vel) or float(peak_vel) < 0.0:
+        errors.append("Field 'peak_joint_vel_rps' must be a finite non-negative number.")
+    elif float(peak_vel) > vel_cap + 1e-9:
+        errors.append(f"peak_joint_vel_rps={float(peak_vel):.3f} exceeds scaled QA default cap {vel_cap:.3f}.")
+
+    peak_trq = doc.get("peak_joint_torque_nm")
+    if not is_finite_number(peak_trq) or float(peak_trq) < 0.0:
+        errors.append("Field 'peak_joint_torque_nm' must be a finite non-negative number.")
+    elif float(peak_trq) > trq_cap + 1e-9:
+        errors.append(f"peak_joint_torque_nm={float(peak_trq):.3f} exceeds scaled QA default cap {trq_cap:.3f}.")
+
+    max_tilt = doc.get("max_torso_tilt_deg")
+    if not is_finite_number(max_tilt) or float(max_tilt) < 0.0:
+        errors.append("Field 'max_torso_tilt_deg' must be a finite non-negative number.")
+    elif float(max_tilt) > 45.0:
+        errors.append(f"max_torso_tilt_deg={float(max_tilt):.2f} exceeds 45.0 deg synthetic QA envelope.")
+
+    return {
+        "schema": "guma_devkit_retarget/1.0",
+        "command": "retarget",
+        "threshold_basis": "synthetic_qa_defaults (verify against model-specific SKU specs and unitree_mujoco before hardware execution)",
+        "file": path.name,
+        "robot_profile": robot or None,
+        "passed": len(errors) == 0,
+        "safety_scale": scale,
+        "qa_defaults_scaled": {"max_joint_vel_rps": round(vel_cap, 3), "max_joint_torque_nm": round(trq_cap, 3)},
+        "errors": errors,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 5. guma bench — 7-State Box-Carrying FSM & Synthetic QA Reach/Payload Gate
+# ---------------------------------------------------------------------------
+
+LEGAL_BOX_TRANSITIONS: Dict[str, set[str]] = {
+    "approach": {"align", "safe_abort"},
+    "align": {"grasp", "safe_abort"},
+    "grasp": {"lift", "safe_abort"},
+    "lift": {"carry", "safe_abort"},
+    "carry": {"place", "safe_abort"},
+    "place": {"approach", "safe_abort"},
+    "safe_abort": {"approach"},
+}
+
+TERMINAL_BOX_STATES = {"place", "safe_abort"}
+
+# Synthetic offline QA defaults for replay benchmarking (verify physical limits on real hardware)
+SYNTHETIC_BOX_QA_DEFAULTS: Dict[str, Dict[str, float]] = {
+    "g1_edu": {"max_payload_kg": 3.0, "max_reach_m": 0.65, "max_torque_ratio": 0.90},
+    "h2_x": {"max_payload_kg": 5.0, "max_reach_m": 0.80, "max_torque_ratio": 0.90},
+}
+
+
+def evaluate_box_episode(
+    path: Path,
+    allow_partial: bool = False,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Evaluate a 7-state humanoid box-carrying simulation replay trace (requires terminal state unless allow_partial=True)."""
+    allow_part = require_strict_bool(allow_partial, "allow_partial")
+    doc = load_json_object(path, root_dir=root_dir)
+    errors: List[str] = []
+
+    robot = doc.get("robot_profile").strip().lower() if isinstance(doc.get("robot_profile"), str) else ""
+    if robot not in SYNTHETIC_BOX_QA_DEFAULTS:
+        errors.append(f"Unsupported robot_profile; expected one of {sorted(SYNTHETIC_BOX_QA_DEFAULTS)}.")
+        spec = SYNTHETIC_BOX_QA_DEFAULTS["g1_edu"]
+    else:
+        spec = SYNTHETIC_BOX_QA_DEFAULTS[robot]
+
+    mass = doc.get("box_mass_kg")
+    if not is_finite_number(mass) or float(mass) <= 0.0:
+        errors.append("Field 'box_mass_kg' must be a finite positive number.")
+    elif float(mass) > spec["max_payload_kg"] + 1e-9:
+        errors.append(f"box_mass_kg={float(mass):.2f} exceeds synthetic QA default {spec['max_payload_kg']:.2f} kg for {robot}.")
+
+    reach = doc.get("target_reach_m")
+    if not is_finite_number(reach) or float(reach) <= 0.0:
+        errors.append("Field 'target_reach_m' must be a finite positive number.")
+    elif float(reach) > spec["max_reach_m"] + 1e-9:
+        errors.append(f"target_reach_m={float(reach):.3f} exceeds synthetic QA reach default {spec['max_reach_m']:.2f} m for {robot}.")
+
+    trq_ratio = doc.get("peak_torque_ratio")
+    if not is_finite_number(trq_ratio) or float(trq_ratio) < 0.0:
+        errors.append("Field 'peak_torque_ratio' must be a finite non-negative number.")
+    elif float(trq_ratio) > spec["max_torque_ratio"] + 1e-9:
+        errors.append(f"peak_torque_ratio={float(trq_ratio):.3f} exceeds 0.90x torque margin.")
+
+    states = doc.get("state_sequence")
+    if not isinstance(states, list) or not states or not all(isinstance(s, str) for s in states):
+        errors.append("Field 'state_sequence' must be a non-empty list of state names.")
+        states = []
+    else:
+        if states[0] != "approach":
+            errors.append(f"Episode must start in 'approach', got {states[0]!r}.")
+        for idx, st in enumerate(states):
+            if st not in LEGAL_BOX_TRANSITIONS:
+                errors.append(f"Unknown FSM state at index {idx}: {st!r}.")
+        for idx in range(len(states) - 1):
+            cur, nxt = states[idx], states[idx + 1]
+            # Consecutive repeat of the same state is treated as holding in-state across ticks
+            if cur in LEGAL_BOX_TRANSITIONS and nxt != cur and nxt not in LEGAL_BOX_TRANSITIONS[cur]:
+                errors.append(f"Illegal FSM transition at step {idx}: '{cur}' -> '{nxt}'.")
+        if not allow_part and states[-1] not in TERMINAL_BOX_STATES:
+            errors.append(
+                f"Incomplete replay: terminal state '{states[-1]}' is not in {sorted(TERMINAL_BOX_STATES)} (pass --allow-partial for prefix checks)."
+            )
+
+    terminal = states[-1] if states else None
+    if errors:
+        outcome = "FAILED"
+    elif terminal == "place":
+        outcome = "COMPLETED_PLACE"
+    elif terminal == "safe_abort":
+        outcome = "SAFE_ABORT"
+    else:
+        outcome = "PARTIAL_PREFIX_OK"
+
+    return {
+        "schema": "guma_devkit_bench/1.0",
+        "command": "bench",
+        "threshold_basis": "synthetic_qa_defaults (simulation replay gate only)",
+        "file": path.name,
+        "robot_profile": robot or None,
+        "allow_partial": allow_part,
+        "passed": len(errors) == 0,
+        "outcome": outcome,
+        "steps": len(states),
+        "terminal_state": terminal,
+        "completed_place": outcome == "COMPLETED_PLACE",
+        "errors": errors,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 6. guma can — Offline SocketCAN candump & SMBus CRC-8 Diagnostic Engine
+# ---------------------------------------------------------------------------
+
+# Strict can-utils candump format:
+#   Classic CAN 2.0: (ts) iface ID#DATA  (ID = exactly 3 hex for 11-bit standard OR 8 hex for 29-bit extended)
+#   CAN-FD:          (ts) iface ID##FLAGS_DATA
+#   RTR:             (ts) iface ID#R[len]
+CANDUMP_LINE_RE = re.compile(
+    r"^\s*\((?P<ts>\d+(?:\.\d+)?)\)\s+(?P<iface>[A-Za-z0-9_.-]+)\s+(?P<can_id>[0-9A-Fa-f]+)(?P<sep>##|#)(?P<body_part>[A-Za-z0-9]*)\s*$"
+)
+MAX_CANDUMP_TS = decimal.Decimal("1000000000000")  # ~year 33658; rejects oversized timestamps
+
+
+def diagnose_candump(
+    path: Path,
+    max_temp_c: float = 75.0,
+    max_current_a: float = 8.0,
+    max_gap_ms: float = 100.0,
+    min_stream_samples: int = 2,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Parse an offline SocketCAN candump capture with per-stream heartbeat & strict frame-type checks."""
+    lim_temp = validate_limit(max_temp_c, "max_temp_c", min_value=-40.0, max_value=200.0, allow_min_equal=True)
+    lim_curr = validate_limit(max_current_a, "max_current_a", min_value=0.0, max_value=200.0, allow_min_equal=False)
+    lim_gap = validate_limit(max_gap_ms, "max_gap_ms", min_value=0.0, max_value=60_000.0, allow_min_equal=False)
+    if isinstance(min_stream_samples, bool) or not isinstance(min_stream_samples, int) or min_stream_samples < 2:
+        raise InputValidationError("INVALID_LIMIT", "min_stream_samples must be an integer >= 2 to verify heartbeat cadence.")
+
+    text = read_text_bounded(path, root_dir=root_dir)
+    errors: List[str] = []
+    frames_parsed = 0
+    telemetry_frames = 0
+    non_telemetry_frames = 0
+    fd_or_rtr_frames = 0
+    crc_failures = 0
+    heartbeat_gaps = 0
+    temp_faults = 0
+    current_faults = 0
+
+    # Track per-stream timestamps keyed by (iface, is_extended, can_id)
+    stream_last_ts: Dict[Tuple[str, bool, int], decimal.Decimal] = {}
+    stream_counts: Dict[Tuple[str, bool, int], int] = {}
+    max_observed_gap_ms = 0.0
+    prev_global_ts: Optional[decimal.Decimal] = None
+
+    for lineno, raw_line in enumerate(text.splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = CANDUMP_LINE_RE.match(line)
+        if not m:
+            errors.append(f"Line {lineno}: unparseable candump frame.")
+            continue
+
+        ts_str = m.group("ts")
+        try:
+            ts_dec = decimal.Decimal(ts_str)
+        except decimal.InvalidOperation:
+            errors.append(f"Line {lineno}: invalid decimal timestamp.")
+            continue
+        if not ts_dec.is_finite() or ts_dec < 0 or ts_dec > MAX_CANDUMP_TS:
+            errors.append(f"Line {lineno}: timestamp out of valid finite range.")
+            continue
+
+        iface = m.group("iface")
+        can_id_hex = m.group("can_id")
+        sep = m.group("sep")
+        body_part = m.group("body_part")
+
+        # Strict can-utils ID width: 3 hex digits (11-bit standard) OR 8 hex digits (29-bit extended)
+        if len(can_id_hex) == 3:
+            is_extended = False
+            can_id = int(can_id_hex, 16)
+            if can_id > 0x7FF:
+                errors.append(f"Line {lineno}: 11-bit standard CAN ID exceeds 0x7FF.")
+                continue
+        elif len(can_id_hex) == 8:
+            is_extended = True
+            can_id = int(can_id_hex, 16)
+            if can_id > 0x1FFFFFFF:
+                errors.append(f"Line {lineno}: 29-bit extended CAN ID exceeds 0x1FFFFFFF.")
+                continue
+        else:
+            errors.append(f"Line {lineno}: invalid CAN ID hex width ({len(can_id_hex)}; expected 3 for 11-bit or 8 for 29-bit).")
+            continue
+
+        if prev_global_ts is not None and ts_dec < prev_global_ts:
+            errors.append(f"Line {lineno}: non-monotonic capture timestamp.")
+        prev_global_ts = ts_dec
+
+        # Strictly validate CAN-FD (##<flags 0..7><ISO 11898-1 valid DLC bytes>) and RTR (#R[0-8]) syntax
+        valid_fd_dlcs = {0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64}
+        if sep == "##":
+            payload_hex_len = len(body_part) - 1
+            if (
+                len(body_part) < 1
+                or not re.fullmatch(r"[0-7][0-9A-Fa-f]*", body_part)
+                or payload_hex_len % 2 != 0
+                or (payload_hex_len // 2) not in valid_fd_dlcs
+            ):
+                errors.append(f"Line {lineno}: malformed CAN-FD frame body (invalid flag nibble or ISO 11898-1 DLC).")
+                continue
+            fd_or_rtr_frames += 1
+            frames_parsed += 1
+            if not is_extended and (0x200 <= can_id <= 0x2FF):
+                errors.append(f"Line {lineno}: unexpected CAN-FD frame on classic telemetry ID 0x{can_id:03X}.")
+            continue
+        if body_part.upper().startswith("R"):
+            if not re.fullmatch(r"[Rr][0-8]?", body_part):
+                errors.append(f"Line {lineno}: malformed RTR frame body (expected R or R0..R8).")
+                continue
+            fd_or_rtr_frames += 1
+            frames_parsed += 1
+            if not is_extended and (0x200 <= can_id <= 0x2FF):
+                errors.append(f"Line {lineno}: unexpected RTR frame on telemetry ID 0x{can_id:03X}.")
+            continue
+
+        if not re.fullmatch(r"[0-9A-Fa-f]*", body_part) or len(body_part) % 2 != 0 or len(body_part) > 16:
+            errors.append(f"Line {lineno}: invalid classic CAN payload (DLC must be 0..8 hex bytes).")
+            continue
+
+        payload = bytes.fromhex(body_part)
+        frames_parsed += 1
+
+        # Configured telemetry stream range: standard 11-bit IDs 0x200..0x2FF
+        is_telemetry_id = (not is_extended) and (0x200 <= can_id <= 0x2FF)
+        if not is_telemetry_id:
+            non_telemetry_frames += 1
+            continue
+
+        if len(payload) != 8:
+            errors.append(f"Line {lineno}: telemetry ID 0x{can_id:03X} has wrong payload length {len(payload)} (expected 8 bytes).")
+            continue
+
+        stream_key = (iface, is_extended, can_id)
+        if stream_key in stream_last_ts:
+            gap_ms = float((ts_dec - stream_last_ts[stream_key]) * decimal.Decimal("1000"))
+            max_observed_gap_ms = max(max_observed_gap_ms, gap_ms)
+            if gap_ms > lim_gap + 1e-9:
+                heartbeat_gaps += 1
+                errors.append(f"Line {lineno}: stream ({iface}, 0x{can_id:03X}) heartbeat gap {gap_ms:.1f} ms exceeds {lim_gap:.1f} ms.")
+        stream_last_ts[stream_key] = ts_dec
+        stream_counts[stream_key] = stream_counts.get(stream_key, 0) + 1
+        telemetry_frames += 1
+
+        expected_crc = smbus_crc8(payload[:7])
+        if payload[7] != expected_crc:
+            crc_failures += 1
+            errors.append(f"Line {lineno}: CRC-8 mismatch on 0x{can_id:03X} (got 0x{payload[7]:02X}, expected 0x{expected_crc:02X}).")
+        temp_c = float(payload[2])
+        curr_a = float(payload[3]) / 10.0
+        if temp_c > lim_temp + 1e-9:
+            temp_faults += 1
+            errors.append(f"Line {lineno}: over-temperature {temp_c:.1f} C > {lim_temp:.1f} C.")
+        if curr_a > lim_curr + 1e-9:
+            current_faults += 1
+            errors.append(f"Line {lineno}: over-current {curr_a:.1f} A > {lim_curr:.1f} A.")
+
+    if telemetry_frames == 0:
+        errors.append("NO_TELEMETRY_FRAMES: capture contains zero valid 8-byte standard telemetry frames (0x200..0x2FF).")
+    else:
+        for (iface, _ext, cid), cnt in sorted(stream_counts.items()):
+            if cnt < min_stream_samples:
+                errors.append(
+                    f"INSUFFICIENT_TELEMETRY_SAMPLES: stream ({iface}, 0x{cid:03X}) has {cnt} frame(s); need >= {min_stream_samples} to establish heartbeat cadence."
+                )
+
+    return {
+        "schema": "guma_devkit_can/1.0",
+        "command": "can",
+        "file": path.name,
+        "passed": len(errors) == 0,
+        "frames_parsed": frames_parsed,
+        "telemetry_frames": telemetry_frames,
+        "telemetry_streams": len(stream_counts),
+        "non_telemetry_frames": non_telemetry_frames,
+        "fd_or_rtr_frames": fd_or_rtr_frames,
+        "crc_failures": crc_failures,
+        "heartbeat_gaps": heartbeat_gaps,
+        "temp_faults": temp_faults,
+        "current_faults": current_faults,
+        "max_observed_gap_ms": round(max_observed_gap_ms, 2),
+        "errors": errors,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. guma brain-v1 — Single-Robot Skill Plan Safety Auditor
+# ---------------------------------------------------------------------------
+
+SKILL_CAPABILITY_TABLE: Dict[str, Dict[str, Any]] = {
+    "inspect_battery": {"kind": "read_only", "params": {}},
+    "read_pose": {"kind": "read_only", "params": {}},
+    "query_map_zone": {"kind": "read_only", "params": {"zone_id": "str"}},
+    "navigate_waypoint": {"kind": "motion", "params": {"x": "float", "y": "float", "speed_mps": "float"}},
+    "wave_greeting": {"kind": "motion", "params": {"duration_s": "float"}},
+    "safe_stop": {"kind": "safety", "params": {}},
+}
+
+
+def audit_skill_plan(
+    path: Path,
+    read_only: bool = True,
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Audit a v1.0 single-robot skill plan with strict schema & plan-level motion suppression."""
+    ro_flag = require_strict_bool(read_only, "read_only")
+    doc = load_json_object(path, root_dir=root_dir)
+    errors: List[str] = []
+    verdicts: List[Dict[str, Any]] = []
+
+    hb = doc.get("heartbeat_age_ms")
+    hb_ok = is_finite_number(hb) and 0.0 <= float(hb) <= 500.0
+    if not hb_ok:
+        errors.append("Invalid or stale heartbeat_age_ms (must be finite within 0..500 ms); E-stop latched.")
+
+    try:
+        estop = require_strict_bool(doc.get("estop"), "estop")
+    except InputValidationError as exc:
+        errors.append(exc.message)
+        estop = True
+
+    latched_estop = estop or (not hb_ok)
+
+    steps = doc.get("steps")
+    if not isinstance(steps, list) or not steps:
+        errors.append("Field 'steps' must be a non-empty list of skill invocations.")
+        steps = []
+
+    for idx, step in enumerate(steps):
+        if not isinstance(step, dict):
+            errors.append(f"steps[{idx}] must be an object.")
+            verdicts.append({"index": idx, "skill": None, "step_valid": False, "authorized": False, "reason": "STEP_NOT_OBJECT"})
+            continue
+        skill = step.get("skill").strip() if isinstance(step.get("skill"), str) else ""
+        if skill not in SKILL_CAPABILITY_TABLE:
+            errors.append(f"steps[{idx}]: unknown skill.")
+            verdicts.append({"index": idx, "skill": skill or None, "step_valid": False, "authorized": False, "reason": "UNKNOWN_SKILL"})
+            continue
+
+        raw_params = step.get("params")
+        if not isinstance(raw_params, dict):
+            errors.append(f"steps[{idx}] ({skill}): 'params' must be a JSON object.")
+            verdicts.append({"index": idx, "skill": skill, "step_valid": False, "authorized": False, "reason": "INVALID_PARAMS_TYPE"})
+            continue
+
+        meta = SKILL_CAPABILITY_TABLE[skill]
+        kind = meta["kind"]
+        expected_keys = set(meta["params"].keys())
+        extra_keys = sorted(set(raw_params.keys()) - expected_keys)
+        if extra_keys:
+            errors.append(f"steps[{idx}] ({skill}): unexpected parameter keys {extra_keys}.")
+            verdicts.append({"index": idx, "skill": skill, "step_valid": False, "authorized": False, "reason": "UNKNOWN_PARAM_KEY"})
+            continue
+
+        param_err: Optional[str] = None
+        for pname, ptype in meta["params"].items():
+            if pname not in raw_params:
+                param_err = f"Missing required parameter '{pname}'"
+                break
+            val = raw_params[pname]
+            if ptype == "float":
+                if not is_finite_number(val):
+                    param_err = f"Parameter '{pname}' must be a finite number"
+                    break
+                if pname == "speed_mps" and not (0.0 < float(val) <= 1.2):
+                    param_err = "Parameter 'speed_mps' must be within (0, 1.2]"
+                    break
+                if pname == "duration_s" and not (0.0 < float(val) <= 15.0):
+                    param_err = "Parameter 'duration_s' must be within (0, 15.0]"
+                    break
+            elif ptype == "str":
+                if not isinstance(val, str) or not val.strip():
+                    param_err = f"Parameter '{pname}' must be a non-empty string"
+                    break
+
+        if param_err:
+            errors.append(f"steps[{idx}] ({skill}): {param_err}.")
+            verdicts.append({"index": idx, "skill": skill, "step_valid": False, "authorized": False, "reason": param_err})
+            continue
+
+        if latched_estop and kind != "safety":
+            errors.append(f"steps[{idx}] ({skill}): blocked because E-stop is latched.")
+            verdicts.append({"index": idx, "skill": skill, "step_valid": True, "authorized": False, "kind": kind, "reason": "ESTOP_LATCHED"})
+            continue
+
+        if ro_flag and kind == "motion":
+            errors.append(f"steps[{idx}] ({skill}): motion skill blocked in read_only mode.")
+            verdicts.append({"index": idx, "skill": skill, "step_valid": True, "authorized": False, "kind": kind, "reason": "READ_ONLY_BLOCKED"})
+            continue
+
+        verdicts.append({"index": idx, "skill": skill, "step_valid": True, "authorized": True, "kind": kind})
+
+    # Plan-level fail-closed authorization (M5): if ANY check fails, suppress authorization on all motion steps
+    plan_authorized = len(errors) == 0
+    if not plan_authorized:
+        for v in verdicts:
+            if v.get("kind") == "motion" and v.get("authorized"):
+                v["authorized"] = False
+                v["reason"] = "PLAN_LEVEL_FAILURE_SUPPRESSED_MOTION"
+
+    return {
+        "schema": "guma_devkit_brain_v1/1.0",
+        "command": "brain-v1",
+        "file": path.name,
+        "read_only": ro_flag,
+        "estop_latched": latched_estop,
+        "passed": plan_authorized,
+        "plan_authorized": plan_authorized,
+        "steps_audited": len(verdicts),
+        "verdicts": verdicts,
+        "errors": errors,
+    }

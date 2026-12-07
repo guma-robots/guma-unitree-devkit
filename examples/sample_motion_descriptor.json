@@ -1,0 +1,9 @@
+{
+  "clip_id": "synthetic_g1_step_turn_01",
+  "robot_profile": "g1_edu",
+  "fps": 50,
+  "dof": 29,
+  "peak_joint_vel_rps": 6.4,
+  "peak_joint_torque_nm": 84.0,
+  "max_torso_tilt_deg": 12.5
+}

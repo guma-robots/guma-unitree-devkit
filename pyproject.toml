@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guma-unitree-devkit"
+version = "1.0.0"
+description = "Zero-dependency unified Python CLI orchestrating offline pre-flight validators across the GUMA Robots Unitree open-source suite."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [{name = "GUMA Robots Engineering", email = "opensource@lllrobots.com"}]
+keywords = ["unitree", "unitree-g1", "unitree-go2", "ros2", "robotics", "cli", "embodied-ai", "guma-robots"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.scripts]
+guma = "guma_devkit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/guma-robots/guma-unitree-devkit"
+Repository = "https://github.com/guma-robots/guma-unitree-devkit"
+Documentation = "https://www.lllrobots.com/en/opensource-hub.html"
+
+[tool.setuptools.packages.find]
+where = ["src"]

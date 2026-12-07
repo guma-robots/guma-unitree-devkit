@@ -1,0 +1,21 @@
+{
+  "plan_id": "synthetic_readonly_check_01",
+  "heartbeat_age_ms": 42,
+  "estop": false,
+  "steps": [
+    {
+      "skill": "inspect_battery",
+      "params": {}
+    },
+    {
+      "skill": "read_pose",
+      "params": {}
+    },
+    {
+      "skill": "query_map_zone",
+      "params": {
+        "zone_id": "demo_bay"
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+GUMA Robots — guma-unitree-devkit
+Copyright 2026 GUMA Robots (Shanghai, China)
+
+This product includes clean-room open-source software developed by GUMA Robots
+(https://github.com/guma-robots) under the Apache License, Version 2.0.
+
+Unitree, G1, H2, R1, Go2, As2, and B2 are trademarks of their respective owners.
+This repository is an independent open-source engineering toolkit and does not
+distribute proprietary vendor firmware, model weights, or NDA documentation.

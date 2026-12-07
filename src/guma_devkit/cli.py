@@ -1,0 +1,186 @@
+"""Unified `guma` CLI entrypoint for the GUMA Robots Unitree open-source suite."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, NoReturn, Optional
+
+from guma_devkit import __version__
+from guma_devkit.catalog import query_catalog
+from guma_devkit.safety import InputValidationError
+from guma_devkit.validators import (
+    audit_motion_descriptor,
+    audit_skill_plan,
+    diagnose_candump,
+    evaluate_box_episode,
+    run_doctor,
+    validate_semantic_map,
+    validate_teleop_frame,
+)
+
+
+class StructuredArgumentParser(argparse.ArgumentParser):
+    """Emit structured JSON on CLI argument errors and exit with code 2."""
+
+    def error(self, message: str) -> NoReturn:
+        payload = {
+            "schema": "guma_devkit_error/1.0",
+            "command": None,
+            "passed": False,
+            "error_code": "INVALID_CLI_ARGUMENT",
+            "message": message,
+        }
+        print(json.dumps(payload, indent=2, ensure_ascii=True, allow_nan=False))
+        raise SystemExit(2)
+
+
+def _format_catalog_table(payload: Dict[str, Any]) -> str:
+    lines = [
+        f"GUMA Robots Open-Source Suite ({payload['organization']}) — {payload['count']} repositories",
+        "",
+        f"{'Repository':<34} {'Command':<16} {'License':<11} Summary",
+        "-" * 100,
+    ]
+    for r in payload["repositories"]:
+        lines.append(f"{r['name']:<34} {r['command']:<16} {r['license']:<11} {r['summary']}")
+    return "\n".join(lines)
+
+
+def _emit(payload: Dict[str, Any], as_json: bool, table_text: Optional[str] = None) -> None:
+    if as_json or table_text is None:
+        print(json.dumps(payload, indent=2, ensure_ascii=True, allow_nan=False))
+    else:
+        print(table_text)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = StructuredArgumentParser(
+        prog="guma",
+        description="GUMA Robots unified pure-stdlib CLI for offline Unitree pre-flight & diagnostics.",
+    )
+    parser.add_argument("--version", action="version", version=f"guma-unitree-devkit {__version__}")
+
+    sub = parser.add_subparsers(dest="subcommand", required=True)
+
+    # 1. catalog
+    p_cat = sub.add_parser("catalog", help="List and filter the github.com/guma-robots open-source suite.")
+    p_cat.add_argument("--robot", default=None, help="Filter by Unitree robot slug (e.g. g1, h2, go2, as2, b2).")
+    p_cat.add_argument("--license", dest="license_filter", default=None, help="Filter by SPDX license (MIT, Apache-2.0, AGPL-3.0).")
+    p_cat.add_argument("--workspace", type=Path, default=None, help="Optional directory to detect locally cloned sibling repos.")
+    p_cat.add_argument("--format", choices=["table", "json"], default="table", help="Output format (default: table).")
+
+    # 2. doctor
+    p_doc = sub.add_parser("doctor", help="Run read-only offline Python / ROS 2 / CycloneDDS 0.10.2 host diagnostics.")
+    p_doc.add_argument("--dds-xml", type=Path, default=None, help="Path to a CycloneDDS 0.10.2 XML configuration to validate.")
+    p_doc.add_argument("--workspace", type=Path, default=None, help="Optional directory to check for sibling GUMA repos.")
+    p_doc.add_argument("--strict", action="store_true", help="Exit 1 if any diagnostic check fails.")
+    p_doc.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output (default).")
+
+    # 3. map
+    p_map = sub.add_parser("map", help="Validate an Open 9-Layer Semantic Map JSON file (L1-L9 + simple rings + containment).")
+    p_map.add_argument("file", type=Path, help="Path to semantic map JSON file.")
+    p_map.add_argument("--strict", action="store_true", help="Exit 1 if validation fails.")
+    p_map.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
+    # 4. teleop
+    p_tel = sub.add_parser("teleop", help="Validate one serialized 6-DoF teleop snapshot against scaled velocity caps.")
+    p_tel.add_argument("file", type=Path, help="Path to serialized teleop frame JSON file.")
+    p_tel.add_argument("--max-linear", type=float, default=1.5, help="Unscaled linear velocity cap in m/s in (0, 10] (default: 1.5).")
+    p_tel.add_argument("--max-angular", type=float, default=2.0, help="Unscaled angular velocity cap in rad/s in (0, 20] (default: 2.0).")
+    p_tel.add_argument("--safety-scale", type=float, default=0.90, help="Envelope safety scale in (0, 1.0] (default: 0.90).")
+    p_tel.add_argument("--strict", action="store_true", help="Exit 1 if validation fails.")
+    p_tel.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
+    # 5. retarget
+    p_ret = sub.add_parser("retarget", help="Audit a humanoid motion descriptor against synthetic QA default limits.")
+    p_ret.add_argument("file", type=Path, help="Path to motion descriptor JSON file.")
+    p_ret.add_argument("--safety-scale", type=float, default=0.90, help="Envelope safety scale in (0, 1.0] (default: 0.90).")
+    p_ret.add_argument("--strict", action="store_true", help="Exit 1 if audit fails.")
+    p_ret.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
+    # 6. bench
+    p_ben = sub.add_parser("bench", help="Evaluate a 7-state humanoid box-carrying FSM & synthetic QA replay trace.")
+    p_ben.add_argument("file", type=Path, help="Path to box-carrying replay episode JSON file.")
+    p_ben.add_argument("--allow-partial", action="store_true", help="Allow incomplete legal prefixes (default requires 'place' or 'safe_abort').")
+    p_ben.add_argument("--strict", action="store_true", help="Exit 1 if evaluation fails.")
+    p_ben.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
+    # 7. can
+    p_can = sub.add_parser("can", help="Diagnose an offline SocketCAN candump capture (per-stream heartbeat, CRC-8, thermal).")
+    p_can.add_argument("file", type=Path, help="Path to SocketCAN candump log file.")
+    p_can.add_argument("--max-temp-c", type=float, default=75.0, help="Max allowed actuator temperature in C in [-40, 200] (default: 75.0).")
+    p_can.add_argument("--max-current-a", type=float, default=8.0, help="Max allowed phase current in A in (0, 200] (default: 8.0).")
+    p_can.add_argument("--max-gap-ms", type=float, default=100.0, help="Max allowed per-stream heartbeat gap in ms in (0, 60000] (default: 100.0).")
+    p_can.add_argument("--strict", action="store_true", help="Exit 1 if diagnostics fail.")
+    p_can.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
+    # 8. brain-v1
+    p_br = sub.add_parser("brain-v1", help="Audit a v1.0 single-robot skill execution plan (E-stop & read-only guard).")
+    p_br.add_argument("file", type=Path, help="Path to skill plan JSON file.")
+    p_br.add_argument("--allow-motion", action="store_true", help="Allow motion skills when E-stop is clear and plan is valid (default: read-only).")
+    p_br.add_argument("--strict", action="store_true", help="Exit 1 if audit fails.")
+    p_br.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        cmd = args.subcommand
+        if cmd == "catalog":
+            res = query_catalog(robot=args.robot, license_filter=args.license_filter, workspace=args.workspace)
+            _emit(res, as_json=(args.format == "json"), table_text=_format_catalog_table(res))
+            return 0
+
+        if cmd == "doctor":
+            res = run_doctor(dds_xml=args.dds_xml, workspace=args.workspace)
+        elif cmd == "map":
+            res = validate_semantic_map(args.file)
+        elif cmd == "teleop":
+            res = validate_teleop_frame(
+                args.file,
+                max_linear_mps=args.max_linear,
+                max_angular_rps=args.max_angular,
+                safety_scale=args.safety_scale,
+            )
+        elif cmd == "retarget":
+            res = audit_motion_descriptor(args.file, safety_scale=args.safety_scale)
+        elif cmd == "bench":
+            res = evaluate_box_episode(args.file, allow_partial=args.allow_partial)
+        elif cmd == "can":
+            res = diagnose_candump(
+                args.file,
+                max_temp_c=args.max_temp_c,
+                max_current_a=args.max_current_a,
+                max_gap_ms=args.max_gap_ms,
+            )
+        elif cmd == "brain-v1":
+            res = audit_skill_plan(args.file, read_only=(not args.allow_motion))
+        else:
+            raise InputValidationError("UNKNOWN_SUBCOMMAND", f"Unknown subcommand: {cmd}")
+
+        _emit(res, as_json=True)
+        if getattr(args, "strict", False) and not res.get("passed", False):
+            return 1
+        return 0
+
+    except InputValidationError as exc:
+        err_payload = {
+            "schema": "guma_devkit_error/1.0",
+            "command": getattr(args, "subcommand", None),
+            "passed": False,
+            "error_code": exc.code,
+            "message": exc.message,
+        }
+        print(json.dumps(err_payload, indent=2, ensure_ascii=True, allow_nan=False))
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

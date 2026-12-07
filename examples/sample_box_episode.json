@@ -1,0 +1,15 @@
+{
+  "episode_id": "synthetic_g1_box_carry_01",
+  "robot_profile": "g1_edu",
+  "box_mass_kg": 2.2,
+  "target_reach_m": 0.55,
+  "peak_torque_ratio": 0.78,
+  "state_sequence": [
+    "approach",
+    "align",
+    "grasp",
+    "lift",
+    "carry",
+    "place"
+  ]
+}

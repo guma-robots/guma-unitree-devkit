@@ -1,0 +1,96 @@
+{
+  "schema": "open_9layer_semantic_map/1.0",
+  "site_id": "synthetic_lab_floor_01",
+  "layers": {
+    "L1": {
+      "kind": "occupancy_grid",
+      "resolution_m": 0.05
+    },
+    "L2": {
+      "kind": "point_cloud_index",
+      "points": 25645
+    },
+    "L3": {
+      "kind": "static_obstacles",
+      "count": 4
+    },
+    "L4": {
+      "kind": "semantic_zones",
+      "zones": [
+        "dock",
+        "aisle",
+        "demo_bay"
+      ]
+    },
+    "L5": {
+      "nodes": [
+        {
+          "id": "n_dock",
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "id": "n_aisle",
+          "x": 3.0,
+          "y": 0.0
+        },
+        {
+          "id": "n_bay",
+          "x": 6.0,
+          "y": 2.0
+        }
+      ],
+      "edges": [
+        {
+          "from": "n_dock",
+          "to": "n_aisle"
+        },
+        {
+          "from": "n_aisle",
+          "to": "n_bay"
+        }
+      ]
+    },
+    "L6": {
+      "kind": "charging_stations",
+      "stations": [
+        "n_dock"
+      ]
+    },
+    "L7": {
+      "keep_out_polygons": [
+        {
+          "id": "glass_wall_north",
+          "vertices": [
+            [
+              1.0,
+              4.0
+            ],
+            [
+              5.0,
+              4.0
+            ],
+            [
+              5.0,
+              5.5
+            ],
+            [
+              1.0,
+              5.5
+            ]
+          ]
+        }
+      ]
+    },
+    "L8": {
+      "kind": "task_anchors",
+      "anchors": [
+        "n_bay"
+      ]
+    },
+    "L9": {
+      "kind": "audit_metadata",
+      "version": "1.0.0"
+    }
+  }
+}
