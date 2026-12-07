@@ -1,4 +1,4 @@
-"""Authoritative catalog of the 9 flagship code repositories under github.com/guma-robots."""
+"""Authoritative catalog of all 10 flagship code repositories under github.com/guma-robots."""
 
 from __future__ import annotations
 
@@ -14,12 +14,22 @@ ECOSYSTEM_REPOS: Tuple[Mapping[str, Any], ...] = (
     MappingProxyType({
         "name": "guma-unitree-devkit",
         "command": "guma",
-        "subcommands": ("catalog", "doctor", "map", "teleop", "retarget", "bench", "can", "brain-v1", "mission"),
+        "subcommands": ("catalog", "doctor", "map", "teleop", "retarget", "bench", "can", "brain-v1", "mission", "sim2real"),
         "license": "Apache-2.0",
         "category": "unified-cli",
         "robots": ("g1", "g1-edu", "g1-plus", "h2", "h2-x", "r1", "go2-edu", "go2-w", "as2-edu", "as2-w", "b2", "b2-ex"),
         "url": "https://github.com/guma-robots/guma-unitree-devkit",
-        "summary": "Unified pure-stdlib CLI connecting catalog, host doctor, semantic map, 6-DoF teleop, motion QA, box-carrying FSM, CAN 2.0, brain-v1, and quadruped mission validators.",
+        "summary": "Unified pure-stdlib CLI connecting catalog, doctor, semantic map, 6-DoF teleop, motion QA, box-carrying FSM, CAN 2.0, brain-v1, quadruped mission, and Sim2Real pre-flight validators.",
+    }),
+    MappingProxyType({
+        "name": "unitree-sim2real-preflight-bench",
+        "command": "guma sim2real",
+        "subcommands": ("sim2real",),
+        "license": "Apache-2.0",
+        "category": "sim2real-preflight",
+        "robots": ("g1", "g1-edu", "g1-plus", "h2", "h2-x", "go2-edu", "b2", "b2-ex"),
+        "url": "https://github.com/guma-robots/unitree-sim2real-preflight-bench",
+        "summary": "Offline Sim2Real pre-flight validator for Isaac Lab 3.0, MuJoCo, and unitree_sdk2 configs (joint bijection, 0.90x PD gains/torque, integer Hz decimation, quaternion remap, gantry checklist).",
     }),
     MappingProxyType({
         "name": "unitree-quadruped-inspection-mission",
@@ -109,7 +119,7 @@ def query_catalog(
     license_filter: Optional[str] = None,
     workspace: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Filter the 9-repo open-source ecosystem catalog and optionally detect local sibling checkouts."""
+    """Filter the 10-repo open-source ecosystem catalog and optionally detect local sibling checkouts."""
     robot_norm = (robot or "").strip().lower()
     lic_norm = (license_filter or "").strip().lower()
     ws = validate_local_directory(workspace) if workspace is not None else None

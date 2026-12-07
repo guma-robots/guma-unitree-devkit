@@ -19,6 +19,7 @@ from guma_devkit.validators import (
     run_doctor,
     validate_quadruped_mission,
     validate_semantic_map,
+    validate_sim2real_preflight,
     validate_teleop_frame,
 )
 
@@ -132,6 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_mis.add_argument("--strict", action="store_true", help="Exit 1 if validation fails.")
     p_mis.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
 
+    # 10. sim2real
+    p_s2r = sub.add_parser("sim2real", help="Validate a Sim2Real pre-flight config (DoF, PD gains, Hz decimation, quat, checklist).")
+    p_s2r.add_argument("file", type=Path, help="Path to Sim2Real pre-flight JSON file.")
+    p_s2r.add_argument("--safety-scale", type=str, default="0.90", help="Exact decimal safety scale in (0, 1.0] (default: 0.90).")
+    p_s2r.add_argument("--strict", action="store_true", help="Exit 1 if validation fails.")
+    p_s2r.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+
     return parser
 
 
@@ -172,6 +180,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             res = audit_skill_plan(args.file, read_only=(not args.allow_motion))
         elif cmd == "mission":
             res = validate_quadruped_mission(args.file, require_closed_loop=(not args.allow_open_loop))
+        elif cmd == "sim2real":
+            res = validate_sim2real_preflight(args.file, safety_scale=args.safety_scale)
         else:
             raise InputValidationError("UNKNOWN_SUBCOMMAND", f"Unknown subcommand: {cmd}")
 

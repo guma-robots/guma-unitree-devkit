@@ -1476,3 +1476,420 @@ def validate_quadruped_mission(
         "passed": len(errors) == 0,
         "errors": errors,
     }
+
+
+# ---------------------------------------------------------------------------
+# 9. guma sim2real — Offline Sim2Real Pre-Flight Validator (G1 / H2-X / Go2 / B2)
+# ---------------------------------------------------------------------------
+
+_S2R_G1_29DOF_JOINTS = (
+    "left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint",
+    "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
+    "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint",
+    "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint",
+    "waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint",
+    "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint",
+    "left_elbow_joint", "left_wrist_roll_joint", "left_wrist_pitch_joint", "left_wrist_yaw_joint",
+    "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint",
+    "right_elbow_joint", "right_wrist_roll_joint", "right_wrist_pitch_joint", "right_wrist_yaw_joint",
+)
+_S2R_H2X_31DOF_JOINTS = _S2R_G1_29DOF_JOINTS + ("head_yaw_joint", "head_pitch_joint")
+_S2R_QUAD_12DOF_JOINTS = (
+    "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+    "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+    "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint",
+    "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+)
+
+SIM2REAL_PREFLIGHT_PROFILES = MappingProxyType({
+    "g1_29dof": MappingProxyType({
+        "dof": 29,
+        "joints": _S2R_G1_29DOF_JOINTS,
+        "gantry_required": True,
+        "max_kp": Fraction("300"),
+        "max_kd": Fraction("15"),
+        "min_damping_estop_kd": Fraction("2"),
+        "max_torque_nm": Fraction("120"),
+        "min_policy_hz": 20,
+        "max_policy_hz": 200,
+        "supported_low_level_hz": (200, 500, 1000),
+        "sdk2_quat_order": "wxyz",
+    }),
+    "h2_x_31dof": MappingProxyType({
+        "dof": 31,
+        "joints": _S2R_H2X_31DOF_JOINTS,
+        "gantry_required": True,
+        "max_kp": Fraction("400"),
+        "max_kd": Fraction("20"),
+        "min_damping_estop_kd": Fraction("3"),
+        "max_torque_nm": Fraction("180"),
+        "min_policy_hz": 20,
+        "max_policy_hz": 200,
+        "supported_low_level_hz": (200, 500, 1000),
+        "sdk2_quat_order": "wxyz",
+    }),
+    "go2_12dof": MappingProxyType({
+        "dof": 12,
+        "joints": _S2R_QUAD_12DOF_JOINTS,
+        "gantry_required": False,
+        "max_kp": Fraction("80"),
+        "max_kd": Fraction("5"),
+        "min_damping_estop_kd": Fraction("1"),
+        "max_torque_nm": Fraction("45"),
+        "min_policy_hz": 25,
+        "max_policy_hz": 200,
+        "supported_low_level_hz": (200, 500),
+        "sdk2_quat_order": "wxyz",
+    }),
+    "b2_12dof": MappingProxyType({
+        "dof": 12,
+        "joints": _S2R_QUAD_12DOF_JOINTS,
+        "gantry_required": False,
+        "max_kp": Fraction("300"),
+        "max_kd": Fraction("15"),
+        "min_damping_estop_kd": Fraction("2"),
+        "max_torque_nm": Fraction("200"),
+        "min_policy_hz": 25,
+        "max_policy_hz": 200,
+        "supported_low_level_hz": (200, 500),
+        "sdk2_quat_order": "wxyz",
+    }),
+})
+
+VALID_SIM2REAL_QUAT_ORDERS = frozenset({"wxyz", "xyzw"})
+MAX_SIM2REAL_JOINTS = 64
+
+
+def _parse_exact_safety_scale(value: Any) -> Fraction:
+    """Parse exact rational safety_scale strictly within (0, 1.0] (zero IEEE-754 float drift)."""
+    if isinstance(value, bool):
+        raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a finite non-Boolean number.")
+    if isinstance(value, str):
+        s = value.strip()
+        if not s or len(s) > 64:
+            raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a valid decimal in (0, 1.0].")
+        try:
+            d = decimal.Decimal(s)
+        except decimal.InvalidOperation as exc:
+            raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a finite number in (0, 1.0].") from exc
+        if not d.is_finite() or abs(d.adjusted()) > 300:
+            raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a finite number in (0, 1.0].")
+        frac = Fraction(d)
+    elif isinstance(value, Fraction):
+        frac = value
+    elif isinstance(value, decimal.Decimal):
+        if not value.is_finite() or abs(value.adjusted()) > 300:
+            raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a finite number in (0, 1.0].")
+        frac = Fraction(value)
+    elif isinstance(value, int):
+        if abs(value) > 10 ** 300:
+            raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be within (0, 1.0].")
+        frac = Fraction(value)
+    elif isinstance(value, float):
+        if not math.isfinite(value):
+            raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a finite non-Boolean number.")
+        frac = Fraction(decimal.Decimal(str(value)))
+    else:
+        raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be a finite non-Boolean number.")
+    if frac <= 0 or frac > 1:
+        raise InputValidationError("INVALID_LIMIT", "Threshold 'safety_scale' must be within (0, 1.0].")
+    return frac
+
+
+def validate_sim2real_preflight(
+    path: Path,
+    safety_scale: Any = "0.90",
+    root_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Validate an offline Unitree Sim2Real pre-flight bundle (DoF, PD gains, decimation, quat, physical checklist)."""
+    scale = _parse_exact_safety_scale(safety_scale)
+    doc = load_json_object(path, root_dir=root_dir, parse_exact_decimals=True)
+    errors: List[str] = []
+    errors_truncated = False
+
+    def _add_err(msg: str) -> None:
+        nonlocal errors_truncated
+        if len(errors) < MAX_REPORTED_ERRORS:
+            errors.append(msg)
+        elif not errors_truncated:
+            errors[-1] = f"Diagnostic error limit ({MAX_REPORTED_ERRORS}) reached; remaining errors truncated."
+            errors_truncated = True
+
+    def _req_id(raw: Any, label: str) -> Optional[str]:
+        if not isinstance(raw, str):
+            _add_err(f"{label} must be a non-empty string.")
+            return None
+        if len(raw) > MAX_MISSION_ID_LEN:
+            _add_err(f"{label} exceeds {MAX_MISSION_ID_LEN}-character limit.")
+            return None
+        v = raw.strip()
+        if not v:
+            _add_err(f"{label} must not be blank.")
+            return None
+        return v
+
+    def _req_joint_name(raw: Any, label: str) -> Optional[str]:
+        if not isinstance(raw, str):
+            _add_err(f"{label} must be a non-empty string.")
+            return None
+        if len(raw) > MAX_MISSION_ID_LEN:
+            _add_err(f"{label} exceeds {MAX_MISSION_ID_LEN}-character limit.")
+            return None
+        if not raw or raw != raw.strip():
+            _add_err(f"{label} must be an exact joint name without leading/trailing whitespace.")
+            return None
+        return raw
+    # Enforce upfront joint/gain array length caps BEFORE profile resolution
+    for fname in ("sim_joint_order", "sdk2_joint_order", "sim_to_sdk2_map", "kp", "kd", "torque_limits_nm"):
+        arr = doc.get(fname)
+        if isinstance(arr, list) and len(arr) > MAX_SIM2REAL_JOINTS:
+            raise InputValidationError("BUDGET_EXCEEDED", f"Field '{fname}' exceeds {MAX_SIM2REAL_JOINTS}-joint cap.")
+
+    bundle_id = _req_id(doc.get("bundle_id"), "Field 'bundle_id'")
+    prof_raw = _req_id(doc.get("robot_profile"), "Field 'robot_profile'")
+    prof_key = prof_raw.lower() if prof_raw else None
+    spec = SIM2REAL_PREFLIGHT_PROFILES.get(prof_key) if prof_key else None
+    if prof_key is not None and spec is None:
+        _add_err(f"Unsupported robot_profile; expected one of {sorted(SIM2REAL_PREFLIGHT_PROFILES)}.")
+
+    # Control loop frequency & exact integer decimation
+    policy_hz = doc.get("policy_hz")
+    low_hz = doc.get("low_level_hz")
+    pol_ok = (not isinstance(policy_hz, bool)) and isinstance(policy_hz, int) and policy_hz > 0
+    low_ok = (not isinstance(low_hz, bool)) and isinstance(low_hz, int) and low_hz > 0
+    if not pol_ok:
+        _add_err("Field 'policy_hz' must be a positive integer (Hz).")
+    if not low_ok:
+        _add_err("Field 'low_level_hz' must be a positive integer (Hz).")
+
+    decimation: Optional[int] = None
+    canonical_order_match = False
+    reordered_joint_count: Optional[int] = None
+    if spec is not None:
+        dof = int(spec["dof"])
+        canonical_joints = list(spec["joints"])
+        doc_dof = doc.get("dof")
+        if isinstance(doc_dof, bool) or not isinstance(doc_dof, int) or doc_dof != dof:
+            _add_err(f"Field 'dof' must equal {dof} for profile '{prof_key}'.")
+
+        # Validate exact joint-order bijection (sim_joint_order <-> canonical sdk2_joint_order)
+        sim_j_raw = doc.get("sim_joint_order")
+        sdk2_j_raw = doc.get("sdk2_joint_order")
+        sim_names: List[str] = []
+        sdk2_names: List[str] = []
+        if not isinstance(sim_j_raw, list) or len(sim_j_raw) != dof:
+            _add_err(f"Field 'sim_joint_order' must be a list of {dof} joint names.")
+        else:
+            sim_seen: set[str] = set()
+            for idx, j in enumerate(sim_j_raw):
+                nm = _req_joint_name(j, f"sim_joint_order[{idx}]")
+                if nm is None:
+                    continue
+                if nm in sim_seen:
+                    _add_err(f"Duplicate joint in sim_joint_order[{idx}]: '{nm}'.")
+                    continue
+                sim_seen.add(nm)
+                sim_names.append(nm)
+
+        if not isinstance(sdk2_j_raw, list) or len(sdk2_j_raw) != dof:
+            _add_err(f"Field 'sdk2_joint_order' must be a list of {dof} joint names.")
+        else:
+            sdk2_seen: set[str] = set()
+            for idx, j in enumerate(sdk2_j_raw):
+                nm = _req_joint_name(j, f"sdk2_joint_order[{idx}]")
+                if nm is None:
+                    continue
+                if nm in sdk2_seen:
+                    _add_err(f"Duplicate joint in sdk2_joint_order[{idx}]: '{nm}'.")
+                    continue
+                sdk2_seen.add(nm)
+                sdk2_names.append(nm)
+
+        derived_map: Optional[List[int]] = None
+        if len(sdk2_names) == dof:
+            if sdk2_names != canonical_joints:
+                _add_err("sdk2_joint_order does not match canonical unitree_sdk2 joint sequence for profile.")
+            else:
+                canonical_order_match = True
+        if len(sim_names) == dof and len(sdk2_names) == dof:
+            missing_j = sorted(set(canonical_joints) - set(sim_names))
+            extra_j = sorted(set(sim_names) - set(canonical_joints))
+            if missing_j:
+                _add_err(f"sim_joint_order missing {len(missing_j)} profile joint(s) (first: '{missing_j[0]}').")
+            if extra_j:
+                _add_err(f"sim_joint_order contains {len(extra_j)} unknown joint(s) (first: '{extra_j[0]}').")
+            if not missing_j and not extra_j and canonical_order_match:
+                sdk2_idx_map = {nm: i for i, nm in enumerate(sdk2_names)}
+                derived_map = [sdk2_idx_map[nm] for nm in sim_names]
+                reordered_joint_count = sum(1 for i, dst in enumerate(derived_map) if i != dst)
+
+        if "sim_to_sdk2_map" in doc:
+            raw_map = doc["sim_to_sdk2_map"]
+            if not isinstance(raw_map, list) or len(raw_map) != dof:
+                _add_err(f"Field 'sim_to_sdk2_map' must be a list of {dof} integer indices.")
+            else:
+                parsed_map: List[int] = []
+                map_ok = True
+                for idx, val in enumerate(raw_map):
+                    if isinstance(val, bool) or not isinstance(val, int) or not (0 <= val < dof):
+                        _add_err(f"sim_to_sdk2_map[{idx}] must be an integer in [0, {dof - 1}].")
+                        map_ok = False
+                        break
+                    parsed_map.append(val)
+                if map_ok:
+                    if len(set(parsed_map)) != dof:
+                        _add_err("sim_to_sdk2_map is not a 1-to-1 permutation (duplicate indices).")
+                    elif derived_map is not None and parsed_map != derived_map:
+                        _add_err("Explicit sim_to_sdk2_map disagrees with sim_joint_order -> sdk2_joint_order bijection.")
+
+        if pol_ok and not (spec["min_policy_hz"] <= policy_hz <= spec["max_policy_hz"]):
+            _add_err(f"policy_hz={policy_hz} outside supported range [{spec['min_policy_hz']}, {spec['max_policy_hz']}] Hz.")
+        if low_ok and low_hz not in spec["supported_low_level_hz"]:
+            _add_err(f"low_level_hz={low_hz} not in supported set {list(spec['supported_low_level_hz'])} Hz.")
+        if pol_ok and low_ok:
+            if low_hz < policy_hz or (low_hz % policy_hz) != 0:
+                _add_err(
+                    f"Non-integer control decimation: low_level_hz ({low_hz}) must be an exact multiple of policy_hz ({policy_hz})."
+                )
+            else:
+                decimation = low_hz // policy_hz
+
+        kp_cap = spec["max_kp"] * scale
+        kd_cap = spec["max_kd"] * scale
+        trq_cap = spec["max_torque_nm"] * scale
+
+        kp_raw = doc.get("kp")
+        kd_raw = doc.get("kd")
+        trq_raw = doc.get("torque_limits_nm")
+
+        kp_vals: Optional[List[Fraction]] = None
+        if not isinstance(kp_raw, list) or len(kp_raw) != dof:
+            _add_err(f"Field 'kp' must be a list of {dof} finite numbers.")
+        else:
+            kp_vals = []
+            for idx, v in enumerate(kp_raw):
+                if not is_finite_number(v) or Fraction(v) < 0:
+                    _add_err(f"kp[{idx}] must be a finite non-negative number.")
+                    kp_vals = None
+                    break
+                fv = Fraction(v)
+                if fv > kp_cap:
+                    _add_err(f"kp[{idx}] ({v}) exceeds exact scaled cap ({kp_cap}).")
+                kp_vals.append(fv)
+
+        kd_vals: Optional[List[Fraction]] = None
+        if not isinstance(kd_raw, list) or len(kd_raw) != dof:
+            _add_err(f"Field 'kd' must be a list of {dof} finite numbers.")
+        else:
+            kd_vals = []
+            for idx, v in enumerate(kd_raw):
+                if not is_finite_number(v) or Fraction(v) < 0:
+                    _add_err(f"kd[{idx}] must be a finite non-negative number.")
+                    kd_vals = None
+                    break
+                fv = Fraction(v)
+                if fv > kd_cap:
+                    _add_err(f"kd[{idx}] ({v}) exceeds exact scaled cap ({kd_cap}).")
+                kd_vals.append(fv)
+
+        if kp_vals is not None and kd_vals is not None:
+            for idx in range(dof):
+                if kp_vals[idx] > 0 and kd_vals[idx] == 0:
+                    _add_err(f"Joint {idx} has kp > 0 with zero damping kd == 0 (undamped oscillation risk).")
+
+        if not isinstance(trq_raw, list) or len(trq_raw) != dof:
+            _add_err(f"Field 'torque_limits_nm' must be a list of {dof} finite numbers.")
+        else:
+            for idx, v in enumerate(trq_raw):
+                if not is_finite_number(v) or Fraction(v) <= 0:
+                    _add_err(f"torque_limits_nm[{idx}] must be a finite positive number.")
+                elif Fraction(v) > trq_cap:
+                    _add_err(f"torque_limits_nm[{idx}] ({v}) exceeds exact scaled cap ({trq_cap}) Nm.")
+
+        estop_kd = doc.get("damping_estop_kd")
+        if not is_finite_number(estop_kd):
+            _add_err("Field 'damping_estop_kd' must be a finite number.")
+        else:
+            ekd = Fraction(estop_kd)
+            if ekd < spec["min_damping_estop_kd"] or ekd > kd_cap:
+                _add_err(
+                    f"damping_estop_kd ({estop_kd}) must be within [{spec['min_damping_estop_kd']}, {kd_cap}]."
+                )
+
+        exp_obs = doc.get("expected_obs_dim")
+        if isinstance(exp_obs, bool) or not isinstance(exp_obs, int) or not (1 <= exp_obs <= 1_000_000):
+            _add_err("Field 'expected_obs_dim' must be a positive integer.")
+
+        exp_act = doc.get("expected_action_dim")
+        if isinstance(exp_act, bool) or not isinstance(exp_act, int) or exp_act != dof:
+            _add_err(f"Field 'expected_action_dim' must equal profile DoF ({dof}).")
+
+        sim_q = _req_id(doc.get("sim_quat_order"), "Field 'sim_quat_order'")
+        sdk2_q = _req_id(doc.get("sdk2_quat_order"), "Field 'sdk2_quat_order'")
+        sim_q_l = sim_q.lower() if sim_q else None
+        sdk2_q_l = sdk2_q.lower() if sdk2_q else None
+        if sim_q_l is not None and sim_q_l not in VALID_SIM2REAL_QUAT_ORDERS:
+            _add_err(f"Unsupported sim_quat_order; expected one of {sorted(VALID_SIM2REAL_QUAT_ORDERS)}.")
+        if sdk2_q_l is not None and sdk2_q_l not in VALID_SIM2REAL_QUAT_ORDERS:
+            _add_err(f"Unsupported sdk2_quat_order; expected one of {sorted(VALID_SIM2REAL_QUAT_ORDERS)}.")
+        elif sdk2_q_l is not None and sdk2_q_l != spec["sdk2_quat_order"]:
+            _add_err(f"sdk2_quat_order='{sdk2_q_l}' disagrees with unitree_sdk2 convention '{spec['sdk2_quat_order']}'.")
+
+        try:
+            q_remap = require_strict_bool(doc.get("quat_remap_enabled"), "quat_remap_enabled")
+        except InputValidationError as exc:
+            _add_err(exc.message)
+            q_remap = False
+
+        if sim_q_l in VALID_SIM2REAL_QUAT_ORDERS and sdk2_q_l in VALID_SIM2REAL_QUAT_ORDERS:
+            if sim_q_l != sdk2_q_l and not q_remap:
+                _add_err(f"Quaternion mismatch (sim={sim_q_l}, sdk2={sdk2_q_l}) with quat_remap_enabled=false.")
+            if sim_q_l == sdk2_q_l and q_remap:
+                _add_err(f"quat_remap_enabled=true when sim and sdk2 both use '{sim_q_l}' (double-swap hazard).")
+
+    # Mandatory physical safety checklist
+    checklist = doc.get("physical_checklist")
+    checklist_ok = False
+    if not isinstance(checklist, dict):
+        _add_err("Field 'physical_checklist' must be a JSON object.")
+    else:
+        mujoco_ok = False
+        estop_ok = False
+        gantry_ok = False
+        try:
+            mujoco_ok = require_strict_bool(checklist.get("mujoco_dry_run_passed"), "physical_checklist.mujoco_dry_run_passed")
+            if not mujoco_ok:
+                _add_err("physical_checklist.mujoco_dry_run_passed must be true before physical deployment.")
+        except InputValidationError as exc:
+            _add_err(exc.message)
+        try:
+            estop_ok = require_strict_bool(checklist.get("wired_estop_verified"), "physical_checklist.wired_estop_verified")
+            if not estop_ok:
+                _add_err("physical_checklist.wired_estop_verified must be true before physical deployment.")
+        except InputValidationError as exc:
+            _add_err(exc.message)
+        try:
+            gantry_ok = require_strict_bool(checklist.get("overhead_gantry_ready"), "physical_checklist.overhead_gantry_ready")
+            if spec is not None and spec["gantry_required"] and not gantry_ok:
+                _add_err("Bipedal humanoid profile requires physical_checklist.overhead_gantry_ready=true.")
+        except InputValidationError as exc:
+            _add_err(exc.message)
+        checklist_ok = mujoco_ok and estop_ok and (gantry_ok or (spec is not None and not spec["gantry_required"]))
+
+    return {
+        "schema": "guma_devkit_sim2real/1.0",
+        "command": "sim2real",
+        "threshold_basis": "synthetic_qa_defaults (confirm against official Unitree SKU specs and unitree_mujoco before physical deployment)",
+        "file": path.name,
+        "bundle_id": bundle_id,
+        "robot_profile": prof_key,
+        "canonical_sdk2_order_match": canonical_order_match,
+        "reordered_joint_count": reordered_joint_count,
+        "policy_hz": policy_hz if pol_ok else None,
+        "low_level_hz": low_hz if low_ok else None,
+        "decimation": decimation,
+        "safety_scale_exact": str(scale),
+        "physical_checklist_passed": checklist_ok,
+        "passed": len(errors) == 0,
+        "errors": errors,
+    }

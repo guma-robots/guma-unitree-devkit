@@ -1,4 +1,4 @@
-"""Comprehensive offline unit tests for guma-unitree-devkit (54 tests, zero external deps)."""
+"""Comprehensive offline unit tests for guma-unitree-devkit (60 tests, zero external deps)."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ from guma_devkit.validators import (
     run_doctor,
     validate_quadruped_mission,
     validate_semantic_map,
+    validate_sim2real_preflight,
     validate_teleop_frame,
 )
 
@@ -580,7 +581,7 @@ class TestCLISubprocessExitCodes(unittest.TestCase):
             timeout=20,
         )
 
-    def test_exit_0_across_all_9_subcommands(self) -> None:
+    def test_exit_0_across_all_10_subcommands(self) -> None:
         cmds = [
             ["catalog", "--format", "json"],
             ["doctor", "--dds-xml", str(EXAMPLES_DIR / "sample_cyclonedds.xml"), "--strict"],
@@ -591,6 +592,7 @@ class TestCLISubprocessExitCodes(unittest.TestCase):
             ["can", str(EXAMPLES_DIR / "sample_candump.log"), "--strict"],
             ["brain-v1", str(EXAMPLES_DIR / "sample_brain_plan.json"), "--strict"],
             ["mission", str(EXAMPLES_DIR / "sample_quadruped_mission.json"), "--strict"],
+            ["sim2real", str(EXAMPLES_DIR / "sample_sim2real_bundle.json"), "--strict"],
         ]
         for c in cmds:
             proc = self._run_cli(*c)
@@ -627,9 +629,10 @@ class TestCLISubprocessExitCodes(unittest.TestCase):
 
 
 class TestQuadrupedMissionV110(unittest.TestCase):
-    def test_catalog_includes_all_9_repos_and_mission_filter(self) -> None:
+    def test_catalog_includes_all_10_repos_and_mission_filter(self) -> None:
         all_res = query_catalog()
-        self.assertEqual(all_res["count"], 9)
+        self.assertEqual(all_res["count"], 10)
+        self.assertIn("unitree-sim2real-preflight-bench", {r["name"] for r in all_res["repositories"]})
         all_names = {r["name"] for r in all_res["repositories"]}
         self.assertIn("unitree-quadruped-inspection-mission", all_names)
         self.assertIn("unitree-app-bridge-sdk", all_names)
@@ -739,6 +742,127 @@ class TestQuadrupedMissionV110(unittest.TestCase):
             p2.write_text(json.dumps(d2), encoding="utf-8")
             with self.assertRaises(InputValidationError) as ctx:
                 validate_quadruped_mission(p2)
+            self.assertEqual(ctx.exception.code, "BUDGET_EXCEEDED")
+
+
+
+class TestSim2RealPreflightV120(unittest.TestCase):
+    def test_sample_sim2real_bundle_passes(self) -> None:
+        res = validate_sim2real_preflight(EXAMPLES_DIR / "sample_sim2real_bundle.json")
+        self.assertTrue(res["passed"])
+        self.assertTrue(res["canonical_sdk2_order_match"])
+        self.assertEqual(res["reordered_joint_count"], 2)
+        self.assertEqual(res["decimation"], 10)
+        self.assertEqual(res["safety_scale_exact"], "9/10")
+        self.assertTrue(res["physical_checklist_passed"])
+
+    def test_sim2real_all_4_profiles_pass_including_quadruped_no_gantry(self) -> None:
+        from guma_devkit.validators import SIM2REAL_PREFLIGHT_PROFILES
+
+        cases = [
+            ("h2_x_31dof", 31, [180.0] * 31, [5.0] * 31, [120.0] * 31, 6.0, 102, True),
+            ("go2_12dof", 12, [30.0] * 12, [1.0] * 12, [30.0] * 12, 2.0, 45, False),
+            ("b2_12dof", 12, [160.0] * 12, [5.0] * 12, [150.0] * 12, 4.0, 45, False),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for prof, dof, kp, kd, trq, ekd, obs_dim, gantry in cases:
+                joints = list(SIM2REAL_PREFLIGHT_PROFILES[prof]["joints"])
+                doc = {
+                    "bundle_id": f"synthetic_{prof}",
+                    "robot_profile": prof,
+                    "dof": dof,
+                    "sim_joint_order": joints,
+                    "sdk2_joint_order": joints,
+                    "policy_hz": 50,
+                    "low_level_hz": 500,
+                    "kp": kp,
+                    "kd": kd,
+                    "torque_limits_nm": trq,
+                    "damping_estop_kd": ekd,
+                    "expected_obs_dim": obs_dim,
+                    "expected_action_dim": dof,
+                    "sim_quat_order": "wxyz",
+                    "sdk2_quat_order": "wxyz",
+                    "quat_remap_enabled": False,
+                    "physical_checklist": {
+                        "mujoco_dry_run_passed": True,
+                        "wired_estop_verified": True,
+                        "overhead_gantry_ready": gantry,
+                    },
+                }
+                p = Path(td) / f"{prof}.json"
+                p.write_text(json.dumps(doc), encoding="utf-8")
+                self.assertTrue(validate_sim2real_preflight(p)["passed"], f"Failed for {prof}")
+
+    def test_sim2real_rejects_bad_bijection_decimation_and_undamped_kp(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_sim2real_bundle.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            d0 = dict(doc, sim_to_sdk2_map=list(range(29)))  # disagrees with swapped hip joints
+            p0 = Path(td) / "bad_perm.json"
+            p0.write_text(json.dumps(d0), encoding="utf-8")
+            self.assertFalse(validate_sim2real_preflight(p0)["passed"])
+
+            d1 = dict(doc, policy_hz=60, low_level_hz=500)
+            p1 = Path(td) / "bad_dec.json"
+            p1.write_text(json.dumps(d1), encoding="utf-8")
+            self.assertFalse(validate_sim2real_preflight(p1)["passed"])
+
+            d2 = dict(doc, kd=[0.0] + doc["kd"][1:])
+            p2 = Path(td) / "undamped.json"
+            p2.write_text(json.dumps(d2), encoding="utf-8")
+            r2 = validate_sim2real_preflight(p2)
+            self.assertFalse(r2["passed"])
+            self.assertTrue(any("undamped" in e for e in r2["errors"]))
+
+    def test_sim2real_exact_rational_torque_cap_and_bad_scale(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_sim2real_bundle.json").read_text(encoding="utf-8"))
+        raw_ok = json.dumps(doc).replace("88.0", "108.0", 1)
+        raw_bad = json.dumps(doc).replace("88.0", "108.0000000000000000000000001", 1)
+        with tempfile.TemporaryDirectory() as td:
+            p_ok = Path(td) / "ok_108.json"
+            p_ok.write_text(raw_ok, encoding="utf-8")
+            self.assertTrue(validate_sim2real_preflight(p_ok, safety_scale="0.90")["passed"])
+            p_bad = Path(td) / "bad_108.json"
+            p_bad.write_text(raw_bad, encoding="utf-8")
+            self.assertFalse(validate_sim2real_preflight(p_bad, safety_scale="0.90")["passed"])
+            with self.assertRaises(InputValidationError) as ctx:
+                validate_sim2real_preflight(p_ok, safety_scale="nan")
+            self.assertEqual(ctx.exception.code, "INVALID_LIMIT")
+
+    def test_sim2real_rejects_quat_mismatch_double_swap_and_humanoid_no_gantry(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_sim2real_bundle.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            d1 = dict(doc, sim_quat_order="xyzw", quat_remap_enabled=False)
+            p1 = Path(td) / "q_mis.json"
+            p1.write_text(json.dumps(d1), encoding="utf-8")
+            self.assertFalse(validate_sim2real_preflight(p1)["passed"])
+
+            d2 = dict(doc, sim_quat_order="wxyz", quat_remap_enabled=True)
+            p2 = Path(td) / "q_dbl.json"
+            p2.write_text(json.dumps(d2), encoding="utf-8")
+            self.assertFalse(validate_sim2real_preflight(p2)["passed"])
+
+            d3 = json.loads(json.dumps(doc))
+            d3["physical_checklist"]["overhead_gantry_ready"] = False
+            p3 = Path(td) / "no_gantry.json"
+            p3.write_text(json.dumps(d3), encoding="utf-8")
+            self.assertFalse(validate_sim2real_preflight(p3)["passed"])
+
+    def test_sim2real_rejects_overlong_id_and_oversized_joint_list(self) -> None:
+        doc = json.loads((EXAMPLES_DIR / "sample_sim2real_bundle.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as td:
+            d1 = dict(doc, bundle_id=" " * 140)
+            p1 = Path(td) / "long_id.json"
+            p1.write_text(json.dumps(d1), encoding="utf-8")
+            r1 = validate_sim2real_preflight(p1)
+            self.assertFalse(r1["passed"])
+            self.assertTrue(any("128-character" in e for e in r1["errors"]))
+
+            d2 = dict(doc, robot_profile="unknown_profile", kp=[10.0] * 65)
+            p2 = Path(td) / "many_kp.json"
+            p2.write_text(json.dumps(d2), encoding="utf-8")
+            with self.assertRaises(InputValidationError) as ctx:
+                validate_sim2real_preflight(p2)
             self.assertEqual(ctx.exception.code, "BUDGET_EXCEEDED")
 
 
