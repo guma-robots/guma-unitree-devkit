@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://www.lllrobots.com/assets/github-media/hero_banner_guma_unitree.png" alt="GUMA Unitree Toolkit 宇树全栈开源工具箱" width="100%">
   <h1>GUMA Unitree Toolkit · 宇树全栈开源工具箱</h1>
-  <p><strong>面向宇树 G1 / G1+ / H2-X / R1 / Go2 / As2-W / B2-Ex 整机的一站式可运行开源工程栈：浏览器 9 层语义地图编辑器 + Nav2 KeepoutFilter 导出、Quest 3 WebXR + 7-DoF 逆解 + MuJoCo/SDK2 遥操作、本地 HTTP/SSE/WebSocket 驾驶舱控制桥与 ROS 2 CycloneDDS 实战模板。</strong></p>
+  <p><strong>面向宇树 G1 / G1+ / H2-X / R1 / Go2 / As2-W / B2-Ex 整机的一站式可运行开源工程栈（全组织 10/10 仓库 100% 真可用 · 合计 433 项实测单测全绿 · 纯 Python 3.10+ 标准库）：浏览器 9 层语义地图编辑器 + Nav2 导出、Quest 3 WebXR + 7-DoF 逆解遥操作、本地 HTTP/SSE/WebSocket 控制桥、CycloneDDS 体检与 ROS 2 Docker、50 Hz 搬箱与 20 Hz 巡检数字孪生及具身技能安全沙箱。</strong></p>
   <p>
     <a href="README.md">🌎 English</a> |
     <span>🇨🇳 <strong>简体中文</strong></span>
@@ -10,6 +10,8 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563EB?style=flat-square" alt="Apache-2.0 协议"></a>
     <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"></a>
     <img src="https://img.shields.io/badge/Unitree-G1%20%7C%20H2--X%20%7C%20R1%20%7C%20Go2%20%7C%20As2--W%20%7C%20B2--Ex-0F172A?style=flat-square" alt="宇树全系整机">
+    <img src="https://img.shields.io/badge/Repos-10%2F10_%E7%9C%9F%E5%8F%AF%E7%94%A8-16A34A?style=flat-square" alt="10/10 真可用">
+    <img src="https://img.shields.io/badge/Tests-433_%E9%80%9A%E8%BF%87-16A34A?style=flat-square" alt="433 项单测通过">
     <a href="https://www.lllrobots.com/opensource-hub.html"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E5%BC%80%E6%BA%90%E4%B8%AD%E5%BF%83-7C3AED?style=flat-square" alt="开源中心"></a>
   </p>
 </div>
@@ -32,7 +34,7 @@
   <tr>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_g1_box_carrying_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_box_carrying.gif" width="100%" alt="宇树 G1 真机自主搬箱"></a><br>
-      <strong>宇树 G1 真机自主搬箱</strong><br><sub>双臂抓取移动与展厅搬运工作流（点击看 1080P 原片）</sub>
+      <strong>宇树 G1 自主搬箱仿真台（<code>v2.0.0</code>）</strong><br><sub>50 Hz ZMP 与力矩/防滑物理仿真、Canvas 工作台、蒙特卡洛压测与 MuJoCo MJCF 导出（点击看 1080P 原片）</sub>
     </td>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_g1_teleop_sonic_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_teleop_sonic.gif" width="100%" alt="Quest 3 + SONIC 全身遥操作"></a><br>
@@ -52,11 +54,11 @@
   <tr>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_as2w_oilfield_mission_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_as2w_oilfield_mission.gif" width="100%" alt="宇树 As2-W 油田巡检数字孪生"></a><br>
-      <strong>宇树 As2-W 油田巡检数字孪生</strong><br><sub>工业四足高危区路径规划与巡检任务（点击看 1080P 原片）</sub>
+      <strong>宇树 As2-W 油田巡检数字孪生（<code>v2.0.0</code>）</strong><br><sub>20 Hz 巡检仿真器、浏览器 2D 控制台、红外/气体告警暂停与 Nav2 <code>FollowWaypoints</code> 导出（点击看 1080P 原片）</sub>
     </td>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_g1_sim2real_robustness_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_sim2real_robustness.gif" width="100%" alt="宇树 G1 Sim2Real 抗扰动压测"></a><br>
-      <strong>宇树 G1 抗推搡恢复与 Sim2Real</strong><br><sub>Isaac Lab / MuJoCo / CycloneDDS 参数对齐与抗扰动实测</sub>
+      <strong>宇树 G1 抗推搡恢复与 CycloneDDS 体检（<code>v2.0.0</code>）</strong><br><sub><code>cyclonedds-doctor</code> 网卡/UDP/Docker 诊断 + Isaac Lab / MuJoCo / SDK2 对齐（点击看 1080P 原片）</sub>
     </td>
   </tr>
 </table>
@@ -91,7 +93,7 @@ guma sim2real examples/sample_sim2real_bundle.json       # 一键核对 Isaac La
 <p align="center"><img src="https://www.lllrobots.com/assets/github-media/arch_guma_unitree_stack.png" width="100%" alt="GUMA 宇树全栈架构图"></p>
 <p align="center"><img src="https://www.lllrobots.com/assets/github-media/hardware_support_matrix.png" width="100%" alt="宇树全系整机支持矩阵"></p>
 
-## 🧩 生态核心模块（1 旗舰总仓 + 4 主力可运行支柱 + 5 配套模块）
+## 🧩 生态核心模块（10/10 仓库 100% 真可用 · 合计 433 项单测全绿）
 
 ### 核心支柱仓（`v2.0.0` 真可运行工具）
 
@@ -100,16 +102,16 @@ guma sim2real examples/sample_sim2real_bundle.json       # 一键核对 Isaac La
 | [**`unitree-layered-semantic-map`**](https://github.com/guma-robots/unitree-layered-semantic-map)（`v2.0.0` · `Apache-2.0`） | `unitree-semantic-map`（配套）/ `guma map`（内置） | 配套仓：本地浏览器 9 层语义地图编辑器（`edit`）、ROS 2 `.pgm/.yaml` 与 ASCII `.pcd` 导入、Nav2 `KeepoutFilter` + `FollowWaypoints` 导出与跨楼层 A* 路由；内置 `guma map`：单平面 `L1–L9` 校验与 2D 质点 A* 寻路 |
 | [**`unitree-sonic-quest3-teleop`**](https://github.com/guma-robots/unitree-sonic-quest3-teleop)（`v2.0.0` · `MIT`） | `sonic-quest3-teleop`（配套）/ `guma teleop`（内置） | 配套仓：浏览器 &amp; Meta Quest 3 WebXR 控制台（`127.0.0.1:8766`）、纯 Python 双臂 7-DoF DLS 逆解、`MuJoCo`（`3.10` &amp; `4.0`）+ `unitree_sdk2_python` `rt/arm_sdk` 双后端、`0.90x` URDF 限位与急停看门狗；内置 `guma teleop`：快照校验与合成 UDP 环回演示 |
 | [**`unitree-app-bridge-sdk`**](https://github.com/guma-robots/unitree-app-bridge-sdk)（`v2.0.0` · `Apache-2.0`） | `unitree-bridge`（配套）· 本机诊断由 `guma doctor` 提供 | 配套仓：本地 HTTP + SSE + RFC 6455 WebSocket 控制桥（`127.0.0.1:8899`），内置 HTML5 实时遥测/WASD/急停驾驶舱、50 Hz `--backend sim` 仿真与官方 `unitree_sdk2_python` `--backend sdk2`（G1/Go2/B2）；本仓 `guma doctor` 提供本机 ROS 2 / CycloneDDS XML 诊断 |
-| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission)（`v1.0.1` · `Apache-2.0`） | `unitree-inspection-mission`（配套）/ `guma mission`（内置） | 配套仓：B2 / B2-Ex / As2-W / Go2-W 工业巡检流程、3D 高危围栏与红外/气体报告校验；内置 `guma mission`：航点闭环与 2D 围栏离线校验 |
+| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission)（`v2.0.0` · `Apache-2.0`） | `inspection-mission` / `unitree-inspection-mission`（配套）/ `guma mission`（内置） | 配套仓：20 Hz 工业巡检仿真器（油田 B2-Ex / 变电站 As2-W）、浏览器 2D 数字孪生控制台（`serve`）、红外/四合一气体告警暂停、低电量原路返航、带外无条件急停与 ROS 2 Nav2 `FollowWaypoints` + 3D 禁行区 YAML 导出；内置 `guma mission`：航点闭环与 2D 围栏离线校验 |
 
-### 配套功能模块
+### 配套功能模块（全部升级 `v2.0.x` 真可运行工具）
 
 | 模块仓库 | CLI 命令映射 | 能力边界 |
 | --- | --- | --- |
-| [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench)（`Apache-2.0`） | `box-carry-bench`（配套）/ `guma bench`（内置） | 配套仓：7 状态搬箱基准；内置 `guma bench`：回放轨迹与 G1 / H2-X 载荷可达性离线评估 |
+| [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench)（`v2.0.0` · `Apache-2.0`） | `box-carry-bench`（配套）/ `guma bench`（内置） | 配套仓：50 Hz 耦合 ZMP + 双臂力矩（`0.90x`）+ 摩擦锥防滑物理仿真器（`simulate`）、本地 HTML5 Canvas 工作台（`serve`，一键 `Push 160 N` 与无条件急停）、蒙特卡洛域随机化压测（`benchmark`）与 MuJoCo 3.x MJCF 场景导出（`export-mjcf`）；内置 `guma bench`：回放轨迹与 G1 / H2-X 载荷可达性离线评估 |
 | [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster)（`v2.0.1` · `Apache-2.0`） | `motion-cluster-cli`（配套）/ `guma retarget`（内置） | 配套仓：零依赖 `.bvh` → 宇树 G1 29-DoF / H2-X 31-DoF 重定向 CLI、原生 `.npz`（兼容 `unitree_rl_mjlab`/MuJoCo）与浏览器 3D 骨架/`0.90x` 限位热力图；内置 `guma retarget`：描述子级 `0.90x` 运动学限位离线质检 |
-| [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1)（`AGPL-3.0`） | `unitree-brain-v1`（配套）/ `guma brain-v1`（内置） | 配套仓：单机技能注册表与工具导出；内置 `guma brain-v1`：只读与急停护栏下的执行计划离线审计 |
-| [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench)（`Apache-2.0`） | `unitree-sim2real`（配套）/ `guma sim2real`（内置） | 配套仓：Isaac Lab 3.0 / MuJoCo / SDK2 对齐工具；内置 `guma sim2real`：关节双射、`0.90x` PD/力矩、降频与四元数离线核对 |
+| [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1)（`v2.0.0` · `AGPL-3.0`） | `embodied-brain` / `unitree-brain-v1`（配套）/ `guma brain-v1`（内置） | 配套仓：零密钥确定性技能 DAG 规划器 + 可选 Ollama / OpenAI-compat 后端、分机型硬安全闸门（`G1 / Go2 / B2 / As2-W / H2-X`，含 H2-X 禁空翻/跳舞、2D 围栏、低电量回充）与本地浏览器审计控制台（`serve`）；内置 `guma brain-v1`：只读与急停护栏下的执行计划离线审计 |
+| [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench)（`v2.0.0` · `Apache-2.0`） | `cyclonedds-doctor` / `unitree-sim2real`（配套）/ `guma sim2real`（内置） | 配套仓：本机物理网卡/MTU/内核缓冲/XML 体检（`diagnose`）、回环与组播 UDP 丢包探针（`udp-probe`）、CycloneDDS 0.10.x XML 与 ROS 2 Humble/Jazzy Docker 栈生成（`init-docker`）及 Isaac Lab 3.0 / MuJoCo / SDK2 对齐；内置 `guma sim2real`：关节双射、`0.90x` PD/力矩、降频与四元数离线核对 |
 | [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools)（`v2.0.0` · `MIT`） | `dexhand-can`（配套）/ `guma can`（内置） | 配套仓：Linux SocketCAN（`can0`/`vcan0`）+ 50 Hz 环回 CAN 2.0 编解码、浏览器 6 路手指滑块与抓握预设测试台（`dexhand-can serve`，含急停）及 `candump` 过流/丢帧/CRC-8 诊断；内置 `guma can`：离线 SocketCAN 日志诊断 |
 
 ## ⚠️ 硬件安全提示

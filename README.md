@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://www.lllrobots.com/assets/github-media/hero_banner_guma_unitree.png" alt="GUMA Unitree Toolkit — Open-Source Stack for Unitree Robots" width="100%">
   <h1>GUMA Unitree Toolkit (<code>guma-unitree-devkit</code>)</h1>
-  <p><strong>The all-in-one open-source runnable engineering stack for Unitree G1, G1+, H2-X, R1, Go2, As2-W &amp; B2-Ex robots — browser 9-layer semantic map editor + Nav2 KeepoutFilter exporter, Quest 3 WebXR + 7-DoF IK + MuJoCo/SDK2 teleop, local HTTP/SSE/WebSocket control bridge, ROS 2 CycloneDDS recipes, and industrial patrol workflows.</strong></p>
+  <p><strong>The all-in-one open-source runnable engineering stack for Unitree G1, G1+, H2-X, R1, Go2, As2-W &amp; B2-Ex robots (10/10 runnable repositories · 433 verified unit tests · pure Python 3.10+ stdlib) — browser 9-layer semantic map editor + Nav2 exporter, Quest 3 WebXR + 7-DoF IK teleop, HTTP/SSE/WebSocket control bridge, CycloneDDS Doctor + ROS 2 Docker, 50 Hz box-carrying &amp; patrol simulators, and embodied skill-DAG safety sandbox.</strong></p>
   <p>
     <span>🌎 <strong>English</strong></span> |
     <a href="README_zh.md">🇨🇳 简体中文</a>
@@ -10,6 +10,8 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563EB?style=flat-square" alt="Apache-2.0 License"></a>
     <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"></a>
     <img src="https://img.shields.io/badge/Unitree-G1%20%7C%20H2--X%20%7C%20R1%20%7C%20Go2%20%7C%20As2--W%20%7C%20B2--Ex-0F172A?style=flat-square" alt="Unitree Whole Robots">
+    <img src="https://img.shields.io/badge/Repos-10%2F10_Runnable-16A34A?style=flat-square" alt="10 of 10 Runnable">
+    <img src="https://img.shields.io/badge/Tests-433_Passing-16A34A?style=flat-square" alt="433 Passing Unit Tests">
     <a href="https://www.lllrobots.com/en/opensource-hub.html"><img src="https://img.shields.io/badge/Docs-Open_Source_Hub-7C3AED?style=flat-square" alt="Open Source Hub"></a>
   </p>
   <p>
@@ -40,7 +42,7 @@
   <tr>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_g1_box_carrying_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_box_carrying.gif" width="100%" alt="Unitree G1 Autonomous Box Carrying"></a><br>
-      <strong>Unitree G1 Autonomous Box Carrying</strong><br><sub>Bimanual loco-manipulation &amp; showroom transport workflow (click for 1080p)</sub>
+      <strong>Unitree G1 Autonomous Box Carrying (<code>v2.0.0</code>)</strong><br><sub>50 Hz ZMP &amp; torque/slip physics simulator, Canvas Studio, Monte-Carlo sweep &amp; MuJoCo MJCF exporter (click for 1080p)</sub>
     </td>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_g1_teleop_sonic_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_teleop_sonic.gif" width="100%" alt="Unitree G1 Quest 3 + SONIC Teleoperation"></a><br>
@@ -60,11 +62,11 @@
   <tr>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_as2w_oilfield_mission_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_as2w_oilfield_mission.gif" width="100%" alt="Unitree As2-W Oilfield Inspection Digital Twin"></a><br>
-      <strong>Unitree As2-W Oilfield Patrol Digital Twin</strong><br><sub>Autonomous hazard-zone routing &amp; inspection mission workflows (click for 1080p)</sub>
+      <strong>Unitree As2-W Oilfield Patrol Digital Twin (<code>v2.0.0</code>)</strong><br><sub>20 Hz patrol simulator, browser 2D mission console, thermal/gas alarm pause &amp; Nav2 <code>FollowWaypoints</code> export (click for 1080p)</sub>
     </td>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_g1_sim2real_robustness_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_sim2real_robustness.gif" width="100%" alt="Unitree G1 Sim2Real Push Recovery"></a><br>
-      <strong>Unitree G1 Push-Recovery &amp; Sim2Real</strong><br><sub>Isaac Lab / MuJoCo / CycloneDDS alignment &amp; disturbance recovery (click for 1080p)</sub>
+      <strong>Unitree G1 Push-Recovery &amp; CycloneDDS Doctor (<code>v2.0.0</code>)</strong><br><sub><code>cyclonedds-doctor</code> NIC/UDP/Docker diagnostics + Isaac Lab / MuJoCo / SDK2 alignment (click for 1080p)</sub>
     </td>
   </tr>
 </table>
@@ -104,9 +106,9 @@ Ready-to-run templates for physical Unitree labs (core `guma` CLI stays pure Pyt
 
 <p align="center"><img src="https://www.lllrobots.com/assets/github-media/hardware_support_matrix.png" width="100%" alt="Supported Unitree Whole-Robot Matrix"></p>
 
-## 🧩 What's Included
+## 🧩 What's Included (10/10 Runnable · 433 Verified Unit Tests)
 
-The `guma` CLI unifies our **4 Core Pillars** and **5 Companion Modules** into one star-concentrated entry point:
+The `guma` CLI unifies our **4 Core Pillars (`v2.0.0`)** and **5 Companion Runnable Modules (`v2.0.x`)** into one entry point (all 10 repositories verified with **433 passing unit tests** on pure Python `3.10+` stdlib):
 
 ### Core Pillars (`v2.0.0` Runnable Tools)
 
@@ -115,16 +117,16 @@ The `guma` CLI unifies our **4 Core Pillars** and **5 Companion Modules** into o
 | [**`unitree-layered-semantic-map`**](https://github.com/guma-robots/unitree-layered-semantic-map) (`v2.0.0`, `Apache-2.0`) | `unitree-semantic-map` (companion) / `guma map` (bundled) | Companion repo: local browser 9-layer semantic map editor (`edit`), ROS 2 `.pgm/.yaml` &amp; ASCII `.pcd` importer, Nav2 `KeepoutFilter` + `FollowWaypoints` exporter &amp; multi-floor A* router; bundled `guma map` validates `L1–L9` maps &amp; plans 2D A* routes |
 | [**`unitree-sonic-quest3-teleop`**](https://github.com/guma-robots/unitree-sonic-quest3-teleop) (`v2.0.0`, `MIT`) | `sonic-quest3-teleop` (companion) / `guma teleop` (bundled) | Companion repo: browser &amp; Meta Quest 3 WebXR console (`127.0.0.1:8766`), pure-Python 7-DoF dual-arm DLS IK, live `MuJoCo` (`3.10` &amp; `4.0`) + `unitree_sdk2_python` `rt/arm_sdk` backends, `0.90x` URDF limiter &amp; E-stop watchdog; bundled `guma teleop` runs snapshot checks &amp; synthetic UDP loopback demo |
 | [**`unitree-app-bridge-sdk`**](https://github.com/guma-robots/unitree-app-bridge-sdk) (`v2.0.0`, `Apache-2.0`) | `unitree-bridge` (companion) · host diagnostics via `guma doctor` | Companion repo: local HTTP + SSE + RFC 6455 WebSocket robot control bridge (`127.0.0.1:8899`) with live HTML5 telemetry/WASD/E-stop dashboard, 50 Hz `--backend sim` &amp; official `unitree_sdk2_python` `--backend sdk2` (`G1`/`Go2`/`B2`); `guma doctor` runs host ROS 2 / CycloneDDS XML diagnostics |
-| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission) (`v1.0.1`, `Apache-2.0`) | `unitree-inspection-mission` (companion) / `guma mission` (bundled) | Companion repo: industrial patrol mission workflows for B2, B2-Ex, As2-W &amp; Go2-W; bundled `guma mission` validates waypoint closure, 2D hazard geofences &amp; E-stop checks |
+| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission) (`v2.0.0`, `Apache-2.0`) | `inspection-mission` / `unitree-inspection-mission` (companion) / `guma mission` (bundled) | Companion repo: 20 Hz patrol simulator (`oilfield` B2-Ex / `substation` As2-W), browser 2D digital-twin mission console (`serve`), thermal/gas alarm pause, low-battery RTH, out-of-band E-stop &amp; ROS 2 Nav2 `FollowWaypoints` + 3D keepout YAML exporter; bundled `guma mission` validates waypoint closure, 2D hazard geofences &amp; E-stop checks |
 
-### Integrated Companion Modules
+### Integrated Companion Modules (`v2.0.x` Runnable Tools)
 
 | Module | CLI Command | Focus |
 | --- | --- | --- |
-| [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench) (`Apache-2.0`) | `box-carry-bench` (companion) / `guma bench` (bundled) | Companion repo: 7-state box-carrying FSM benchmarks; bundled `guma bench` evaluates replay traces &amp; G1/H2-X reach/payload QA limits |
+| [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench) (`v2.0.0`, `Apache-2.0`) | `box-carry-bench` (companion) / `guma bench` (bundled) | Companion repo: 50 Hz coupled ZMP + shoulder torque (`0.90x`) + friction-cone slip physics simulator (`simulate`), local HTML5 Canvas Studio (`serve`) with `Push 160 N` test &amp; unconditional E-stop, seeded Monte-Carlo benchmarker (`benchmark`) &amp; MuJoCo 3.x MJCF scene exporter (`export-mjcf`); bundled `guma bench` evaluates replay traces &amp; G1/H2-X reach/payload limits |
 | [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster) (`v2.0.1`, `Apache-2.0`) | `motion-cluster-cli` (companion) / `guma retarget` (bundled) | Companion repo: zero-dependency `.bvh` → Unitree G1 29-DoF / H2-X 31-DoF retargeting CLI, native `.npz` export (`unitree_rl_mjlab` / MuJoCo) &amp; interactive browser 3D skeleton + `0.90x` joint-limit heatmap; bundled `guma retarget` runs descriptor-level `0.90x` kinematic QA checks |
-| [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1) (`AGPL-3.0`) | `unitree-brain-v1` (companion) / `guma brain-v1` (bundled) | Companion repo: single-robot skill registry &amp; tool export; bundled `guma brain-v1` audits skill execution plans with read-only &amp; E-stop guards |
-| [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench) (`Apache-2.0`) | `unitree-sim2real` (companion) / `guma sim2real` (bundled) | Companion repo: Isaac Lab 3.0, MuJoCo &amp; SDK2 alignment; bundled `guma sim2real` runs offline joint bijection, `0.90x` PD/torque, Hz decimation &amp; quaternion checks |
+| [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1) (`v2.0.0`, `AGPL-3.0`) | `embodied-brain` / `unitree-brain-v1` (companion) / `guma brain-v1` (bundled) | Companion repo: zero-key deterministic skill-DAG planner + optional Ollama / OpenAI-compat backends, per-robot hard safety gates (`G1 / Go2 / B2 / As2-W / H2-X`, H2-X stunt/dance guard, 2D geofences, RTH) &amp; local browser audit console (`serve`); bundled `guma brain-v1` audits skill execution plans with read-only &amp; E-stop guards |
+| [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench) (`v2.0.0`, `Apache-2.0`) | `cyclonedds-doctor` / `unitree-sim2real` (companion) / `guma sim2real` (bundled) | Companion repo: host NIC/MTU/socket-buffer/XML diagnostics (`diagnose`), loopback/multicast UDP probe (`udp-probe`), CycloneDDS 0.10.x XML &amp; ROS 2 Humble/Jazzy Docker generator (`init-docker`) + Isaac Lab 3.0 / MuJoCo / SDK2 Sim2Real preflight; bundled `guma sim2real` runs offline joint bijection, `0.90x` PD/torque, Hz decimation &amp; quaternion checks |
 | [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools) (`v2.0.0`, `MIT`) | `dexhand-can` (companion) / `guma can` (bundled) | Companion repo: Linux SocketCAN (`can0`/`vcan0`) + 50 Hz loopback CAN 2.0 codec, browser 6-finger slider &amp; grasp-preset testbench (`dexhand-can serve`) with E-stop &amp; `candump` overcurrent/drop/CRC-8 diagnostics; bundled `guma can` diagnoses offline SocketCAN candump logs |
 
 ## ⚠️ Hardware Safety Note
