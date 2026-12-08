@@ -53,8 +53,8 @@
       <strong>9-Layer 3D Semantic SLAM Map</strong><br><sub>Waypoints, geofences &amp; multi-zone indoor navigation (click for 1080p)</sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_motion_studio_retarget_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_motion_studio_retarget.gif" width="100%" alt="GUMA Motion Studio Physics Retargeting"></a><br>
-      <strong>Physics-Screened Motion Retargeting</strong><br><sub>Video-to-Unitree G1 whole-body motion retargeting &amp; clustering (click for 1080p)</sub>
+      <a href="https://www.lllrobots.com/assets/github-media/vid_motion_studio_retarget_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_motion_studio_retarget.gif" width="100%" alt="Unitree G1 Physics Motion Retargeting"></a><br>
+      <strong>BVH → G1 / H2-X Kinematic Retargeting (<code>v2.0.1</code>)</strong><br><sub>Zero-dependency <code>.bvh</code> retargeting, native <code>.npz</code> export &amp; browser 3D skeleton/<code>0.90x</code> heatmap (click for 1080p)</sub>
     </td>
   </tr>
   <tr>
@@ -122,10 +122,10 @@ The `guma` CLI unifies our **4 Core Pillars** and **5 Companion Modules** into o
 | Module | CLI Command | Focus |
 | --- | --- | --- |
 | [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench) (`Apache-2.0`) | `box-carry-bench` (companion) / `guma bench` (bundled) | Companion repo: 7-state box-carrying FSM benchmarks; bundled `guma bench` evaluates replay traces &amp; G1/H2-X reach/payload QA limits |
-| [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster) (`Apache-2.0`) | `motion-cluster-cli` (companion) / `guma retarget` (bundled) | Companion repo: motion clustering &amp; Canvas plots; bundled `guma retarget` runs descriptor-level `0.90x` kinematic QA checks |
+| [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster) (`v2.0.1`, `Apache-2.0`) | `motion-cluster-cli` (companion) / `guma retarget` (bundled) | Companion repo: zero-dependency `.bvh` → Unitree G1 29-DoF / H2-X 31-DoF retargeting CLI, native `.npz` export (`unitree_rl_mjlab` / MuJoCo) &amp; interactive browser 3D skeleton + `0.90x` joint-limit heatmap; bundled `guma retarget` runs descriptor-level `0.90x` kinematic QA checks |
 | [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1) (`AGPL-3.0`) | `unitree-brain-v1` (companion) / `guma brain-v1` (bundled) | Companion repo: single-robot skill registry &amp; tool export; bundled `guma brain-v1` audits skill execution plans with read-only &amp; E-stop guards |
 | [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench) (`Apache-2.0`) | `unitree-sim2real` (companion) / `guma sim2real` (bundled) | Companion repo: Isaac Lab 3.0, MuJoCo &amp; SDK2 alignment; bundled `guma sim2real` runs offline joint bijection, `0.90x` PD/torque, Hz decimation &amp; quaternion checks |
-| [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools) (`MIT`) | `dexhand-can-cli` (companion) / `guma can` (bundled) | Companion repo: CAN 2.0A/2.0B frame codecs; bundled `guma can` diagnoses offline SocketCAN candump logs with SMBus CRC-8 &amp; heartbeat checks |
+| [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools) (`v2.0.0`, `MIT`) | `dexhand-can` (companion) / `guma can` (bundled) | Companion repo: Linux SocketCAN (`can0`/`vcan0`) + 50 Hz loopback CAN 2.0 codec, browser 6-finger slider &amp; grasp-preset testbench (`dexhand-can serve`) with E-stop &amp; `candump` overcurrent/drop/CRC-8 diagnostics; bundled `guma can` diagnoses offline SocketCAN candump logs |
 
 ## ⚠️ Hardware Safety Note
 

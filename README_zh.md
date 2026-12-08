@@ -45,8 +45,8 @@
       <strong>9 层 3D 语义 SLAM 导航地图</strong><br><sub>航点规划、电子围栏与多区域自主巡航（点击看 1080P 原片）</sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_motion_studio_retarget_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_motion_studio_retarget.gif" width="100%" alt="GUMA Motion Studio 物理重定向"></a><br>
-      <strong>物理筛选动作重定向与聚类</strong><br><sub>视频驱动宇树 G1 全身动力学重定向与质检（点击看 1080P 原片）</sub>
+      <a href="https://www.lllrobots.com/assets/github-media/vid_motion_studio_retarget_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_motion_studio_retarget.gif" width="100%" alt="宇树 G1 运动学重定向"></a><br>
+      <strong>BVH → G1 / H2-X 运动学重定向（<code>v2.0.1</code>）</strong><br><sub>零依赖 <code>.bvh</code> 重定向、原生 <code>.npz</code> 导出与浏览器 3D 骨架/<code>0.90x</code> 限位热力图（点击看 1080P 原片）</sub>
     </td>
   </tr>
   <tr>
@@ -107,10 +107,10 @@ guma sim2real examples/sample_sim2real_bundle.json       # 一键核对 Isaac La
 | 模块仓库 | CLI 命令映射 | 能力边界 |
 | --- | --- | --- |
 | [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench)（`Apache-2.0`） | `box-carry-bench`（配套）/ `guma bench`（内置） | 配套仓：7 状态搬箱基准；内置 `guma bench`：回放轨迹与 G1 / H2-X 载荷可达性离线评估 |
-| [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster)（`Apache-2.0`） | `motion-cluster-cli`（配套）/ `guma retarget`（内置） | 配套仓：动作聚类与 Canvas 可视化；内置 `guma retarget`：描述子级 `0.90x` 运动学限位离线质检 |
+| [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster)（`v2.0.1` · `Apache-2.0`） | `motion-cluster-cli`（配套）/ `guma retarget`（内置） | 配套仓：零依赖 `.bvh` → 宇树 G1 29-DoF / H2-X 31-DoF 重定向 CLI、原生 `.npz`（兼容 `unitree_rl_mjlab`/MuJoCo）与浏览器 3D 骨架/`0.90x` 限位热力图；内置 `guma retarget`：描述子级 `0.90x` 运动学限位离线质检 |
 | [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1)（`AGPL-3.0`） | `unitree-brain-v1`（配套）/ `guma brain-v1`（内置） | 配套仓：单机技能注册表与工具导出；内置 `guma brain-v1`：只读与急停护栏下的执行计划离线审计 |
 | [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench)（`Apache-2.0`） | `unitree-sim2real`（配套）/ `guma sim2real`（内置） | 配套仓：Isaac Lab 3.0 / MuJoCo / SDK2 对齐工具；内置 `guma sim2real`：关节双射、`0.90x` PD/力矩、降频与四元数离线核对 |
-| [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools)（`MIT`） | `dexhand-can-cli`（配套）/ `guma can`（内置） | 配套仓：CAN 2.0A/2.0B 帧编解码；内置 `guma can`：离线 SocketCAN 日志 SMBus CRC-8 与心跳间隔诊断 |
+| [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools)（`v2.0.0` · `MIT`） | `dexhand-can`（配套）/ `guma can`（内置） | 配套仓：Linux SocketCAN（`can0`/`vcan0`）+ 50 Hz 环回 CAN 2.0 编解码、浏览器 6 路手指滑块与抓握预设测试台（`dexhand-can serve`，含急停）及 `candump` 过流/丢帧/CRC-8 诊断；内置 `guma can`：离线 SocketCAN 日志诊断 |
 
 ## ⚠️ 硬件安全提示
 
