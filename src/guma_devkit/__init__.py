@@ -1,4 +1,7 @@
-"""GUMA Robots Unified Unitree Engineering Devkit CLI (zero external runtime dependencies)."""
+"""GUMA Robots unified pure-stdlib CLI and engineering toolkit for Unitree robots."""
+
+from __future__ import annotations
+
+__version__ = "1.3.0"
 
 __all__ = ["__version__"]
-__version__ = "1.2.0"

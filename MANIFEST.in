@@ -7,3 +7,4 @@ include COMMERCIAL_LICENSE.md
 recursive-include examples *.json *.xml *.log
 recursive-include docs *.svg
 recursive-include tests *.py
+recursive-include recipes *.md *.py *.xml *.yml Dockerfile

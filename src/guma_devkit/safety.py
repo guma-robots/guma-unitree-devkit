@@ -430,6 +430,24 @@ def _reject_json_constant(token: str) -> Any:
     raise InputValidationError("NONSTANDARD_JSON_CONSTANT", f"Nonstandard JSON constant rejected: {token}")
 
 
+def _parse_bounded_int(token: str) -> int:
+    if len(token) > MAX_DECIMAL_TEXT_LEN:
+        raise InputValidationError("NON_FINITE_NUMBER", "JSON integer literal exceeds 64-character safety cap.")
+    return int(token)
+
+
+def _parse_bounded_float(token: str) -> float:
+    if len(token) > MAX_DECIMAL_TEXT_LEN:
+        raise InputValidationError("NON_FINITE_NUMBER", "JSON numeric literal exceeds 64-character precision cap.")
+    try:
+        val = float(token)
+    except ValueError as exc:
+        raise InputValidationError("NON_FINITE_NUMBER", "Invalid floating-point literal in JSON.") from exc
+    if not math.isfinite(val):
+        raise InputValidationError("NON_FINITE_NUMBER", "JSON floating-point literal is not finite.")
+    return val
+
+
 def _parse_exact_decimal(token: str) -> decimal.Decimal:
     if len(token) > MAX_DECIMAL_TEXT_LEN:
         raise InputValidationError("NON_FINITE_NUMBER", "JSON numeric literal exceeds 64-character precision cap.")
@@ -491,9 +509,9 @@ def load_json_object(
         kwargs: Dict[str, Any] = {
             "parse_constant": _reject_json_constant,
             "object_pairs_hook": _no_duplicate_keys_hook,
+            "parse_int": _parse_bounded_int,
+            "parse_float": _parse_exact_decimal if parse_exact_decimals else _parse_bounded_float,
         }
-        if parse_exact_decimals:
-            kwargs["parse_float"] = _parse_exact_decimal
         data = json.loads(text, **kwargs)
     except InputValidationError:
         raise

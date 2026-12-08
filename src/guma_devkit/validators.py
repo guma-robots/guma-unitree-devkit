@@ -253,9 +253,48 @@ def run_doctor(
                                         else:
                                             dds_errs.append(f"Domain[{d_idx}]/General/Interfaces contains unsupported element <{ilocal}>.")
                                     if net_ifaces:
+                                        import ipaddress as _ipaddr
+                                        _ni_name_re = re.compile(r"^[A-Za-z0-9_.:@/-]{1,64}$")
+                                        _ni_pri_re = re.compile(r"^[+-]?\d{1,10}$")
+                                        _xs_bool = {"true", "false", "1", "0"}
                                         for ni in net_ifaces:
-                                            if not (ni.attrib.get("name") or ni.attrib.get("address") or ni.attrib.get("autodetermine")):
-                                                dds_errs.append("<NetworkInterface> must specify 'name', 'address', or 'autodetermine'.")
+                                            a_name = ni.attrib.get("name")
+                                            a_addr = ni.attrib.get("address")
+                                            a_auto = ni.attrib.get("autodetermine")
+                                            name_nonempty = bool(a_name is not None and a_name.strip())
+                                            addr_nonempty = bool(a_addr is not None and a_addr.strip())
+                                            if a_name is not None and (not name_nonempty or not _ni_name_re.fullmatch(a_name.strip())):
+                                                dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface has invalid 'name' attribute.")
+                                            if a_addr is not None:
+                                                raw_addr = a_addr.strip()
+                                                try:
+                                                    if "/" in raw_addr:
+                                                        _ipaddr.ip_network(raw_addr, strict=False)
+                                                    else:
+                                                        _ipaddr.ip_address(raw_addr)
+                                                except ValueError:
+                                                    dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface has invalid 'address' attribute.")
+                                            # CycloneDDS 0.10.2 XSD: autodetermine, prefer_multicast, presence_required follow xs:boolean (strict lowercase true/false/1/0)
+                                            for bool_attr in ("autodetermine", "prefer_multicast", "presence_required"):
+                                                if bool_attr in ni.attrib:
+                                                    if ni.attrib[bool_attr].strip() not in _xs_bool:
+                                                        dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface '{bool_attr}' must be xs:boolean ('true', 'false', '1', or '0').")
+                                            if "multicast" in ni.attrib:
+                                                if ni.attrib["multicast"].strip() not in (_xs_bool | {"default"}):
+                                                    dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface 'multicast' must be 'default', 'true', 'false', '1', or '0'.")
+                                            if "priority" in ni.attrib:
+                                                p_val = ni.attrib["priority"].strip()
+                                                valid_pri = p_val == "default"
+                                                if not valid_pri and _ni_pri_re.fullmatch(p_val):
+                                                    p_int = int(p_val)
+                                                    valid_pri = -2147483648 <= p_int <= 2147483647
+                                                if not valid_pri:
+                                                    dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface 'priority' must be 'default' or a signed 32-bit decimal integer.")
+                                            auto_truthy = (a_auto is not None) and (a_auto.strip() in {"true", "1"})
+                                            if auto_truthy and (name_nonempty or addr_nonempty):
+                                                dds_errs.append(f"Domain[{d_idx}]/General/Interfaces/NetworkInterface cannot specify 'name' or 'address' when autodetermine='true'.")
+                                            if not (name_nonempty or addr_nonempty or auto_truthy):
+                                                dds_errs.append("<NetworkInterface> must specify 'name', 'address', or autodetermine='true'.")
                                     elif legacy_ifaces:
                                         warnings.append("Legacy <NetworkInterfaceAddress> detected; CycloneDDS 0.10.2 prefers <NetworkInterface name='...'/>.")
                                     else:
@@ -379,15 +418,26 @@ MAX_REPORTED_ERRORS = 100
 def validate_semantic_map(path: Path, root_dir: Optional[Path] = None) -> Dict[str, Any]:
     """Validate an Open 9-Layer Semantic Map JSON using exact decimal->Fraction coordinates (zero float rounding)."""
     doc = load_json_object(path, root_dir=root_dir, parse_exact_decimals=True)
+    return _validate_semantic_map_doc(doc, path.name)
+
+
+def _validate_semantic_map_doc(doc: Dict[str, Any], file_name: str) -> Dict[str, Any]:
+    """Validate an already-parsed Open 9-Layer Semantic Map JSON object (single-read, zero TOCTOU)."""
     max_coord_frac = Fraction(int(MAX_COORD_ABS))
     errors: List[str] = []
     warnings: List[str] = []
 
     def _add_err(msg: str) -> None:
+        bounded_msg = msg if len(msg) <= 240 else (msg[:237] + "...")
         if len(errors) < MAX_REPORTED_ERRORS:
-            errors.append(msg)
+            errors.append(bounded_msg)
         elif len(errors) == MAX_REPORTED_ERRORS:
             errors.append(f"Diagnostic error limit ({MAX_REPORTED_ERRORS}) reached; remaining errors truncated.")
+
+    if "schema" in doc and doc.get("schema") != "open_9layer_semantic_map/1.0":
+        _add_err("Unsupported semantic map schema (expected 'open_9layer_semantic_map/1.0').")
+    if "floors" in doc:
+        _add_err("Multi-floor 'floors' maps are unsupported by the single-plane validator; use unitree-layered-semantic-map.")
 
     layers = doc.get("layers")
     if not isinstance(layers, dict):
@@ -426,8 +476,8 @@ def validate_semantic_map(path: Path, root_dir: Optional[Path] = None) -> Dict[s
             _add_err(f"L5.nodes[{idx}] must be an object.")
             continue
         nid = str(node.get("id") or "").strip() if isinstance(node.get("id"), str) else ""
-        if not nid:
-            _add_err(f"L5.nodes[{idx}] missing non-empty string 'id'.")
+        if not nid or len(nid) > 128:
+            _add_err(f"L5.nodes[{idx}] 'id' must be a 1..128 character string.")
             continue
         if nid in node_coords:
             _add_err(f"Duplicate road-node ID in L5: '{nid}'")
@@ -455,6 +505,9 @@ def validate_semantic_map(path: Path, root_dir: Optional[Path] = None) -> Dict[s
         if u == v:
             _add_err(f"L5.edges[{idx}] is a zero-length self-loop on '{u}'.")
             continue
+        if "directed" in edge and not isinstance(edge["directed"], bool):
+            _add_err(f"L5.edges[{idx}] optional field 'directed' must be a strict JSON boolean.")
+            continue
         valid_edges.append((u, v))
 
     # Strict L7 keep-out polygons container checks
@@ -477,7 +530,11 @@ def validate_semantic_map(path: Path, root_dir: Optional[Path] = None) -> Dict[s
         if not isinstance(fence, dict):
             _add_err(f"L7.keep_out_polygons[{f_idx}] must be an object.")
             continue
-        fid = fence.get("id").strip() if isinstance(fence.get("id"), str) and fence.get("id").strip() else f"fence_{f_idx}"
+        raw_fid = fence.get("id")
+        if raw_fid is not None and (not isinstance(raw_fid, str) or not raw_fid.strip() or len(raw_fid.strip()) > 128):
+            _add_err(f"L7.keep_out_polygons[{f_idx}] 'id' must be a 1..128 character string.")
+            continue
+        fid = raw_fid.strip() if isinstance(raw_fid, str) else f"fence_{f_idx}"
         pts_raw = fence.get("vertices")
         if not isinstance(pts_raw, list) or len(pts_raw) < 3:
             _add_err(f"L7 fence '{fid}' must have >= 3 vertices.")
@@ -548,7 +605,7 @@ def validate_semantic_map(path: Path, root_dir: Optional[Path] = None) -> Dict[s
     return {
         "schema": "guma_devkit_map/1.0",
         "command": "map",
-        "file": path.name,
+        "file": file_name,
         "passed": len(errors) == 0,
         "layers_present": sorted(k for k in layers.keys() if k in REQUIRED_MAP_LAYERS),
         "node_count": len(node_coords),

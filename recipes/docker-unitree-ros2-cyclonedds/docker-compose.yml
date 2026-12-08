@@ -1,0 +1,22 @@
+# One-command ROS 2 Humble + CycloneDDS lab container for Unitree G1 / Go2 / As2-W / B2
+# Usage (from this directory after setting your NIC in cyclonedds.xml):
+#   docker compose up -d --build
+#   docker compose exec unitree-dev bash
+services:
+  unitree-dev:
+    build:
+      context: ../..
+      dockerfile: recipes/docker-unitree-ros2-cyclonedds/Dockerfile
+    image: guma-unitree-ros2-humble:dev-local
+    pull_policy: build
+    # Linux host networking is required for direct Ethernet CycloneDDS UDP discovery with Unitree robots.
+    network_mode: host
+    stdin_open: true
+    tty: true
+    environment:
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - CYCLONEDDS_URI=file:///etc/cyclonedds/cyclonedds.xml
+    volumes:
+      - ./cyclonedds.xml:/etc/cyclonedds/cyclonedds.xml:ro
+      - ../..:/workspace:rw
