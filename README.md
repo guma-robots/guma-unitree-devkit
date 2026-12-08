@@ -28,6 +28,12 @@
 
 > Click any live GIF below to watch the full **1080p MP4** real-hardware / real-engine clip.
 
+<p align="center">
+  <a href="https://www.lllrobots.com/assets/github-media/vid_guma_motion_studio_girlgroup_split_en_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_guma_motion_studio_girlgroup_split.gif" width="96%" alt="AI Multi-Robot Choreography vs Real Unitree G1 — Side-by-Side 4-Step Pipeline"></a><br>
+  <strong>AI Multi-Robot Choreography vs Real Unitree G1 (Side-by-Side)</strong><br>
+  <sub>Left: 4-step beat decomposition, 5-formation synthesis, 50 Hz SONIC 1.1 collision/joint-limit gate &amp; sync export · Right: synchronized physical Unitree G1 stage execution (click for 1080p MP4)</sub>
+</p>
+
 <table>
   <tr>
     <td align="center" width="50%">

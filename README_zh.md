@@ -20,6 +20,12 @@
 
 > 点击下方任意自动播放动图，即可直接观看 **1080P 高清 MP4** 完整实拍视频。
 
+<p align="center">
+  <a href="https://www.lllrobots.com/assets/github-media/vid_guma_motion_studio_girlgroup_split_en_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_guma_motion_studio_girlgroup_split.gif" width="96%" alt="AI 多机群舞编舞 vs 真实宇树 G1 群舞左右同屏对比"></a><br>
+  <strong>AI 多机群舞编舞 vs 真实宇树 G1 舞台齐舞（左右同屏对比）</strong><br>
+  <sub>左屏：节拍拆解 → 5 种队形自动生成 → 50 Hz SONIC 1.1 物理防碰与限位门控 → 同步片段导出 · 右屏：多台真实宇树 G1 同步齐舞（点击看 1080P 原片）</sub>
+</p>
+
 <table>
   <tr>
     <td align="center" width="50%">
