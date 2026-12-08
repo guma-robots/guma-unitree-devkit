@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://www.lllrobots.com/assets/github-media/hero_banner_guma_unitree.png" alt="GUMA Unitree Toolkit — Open-Source Stack for Unitree Robots" width="100%">
   <h1>GUMA Unitree Toolkit (<code>guma-unitree-devkit</code>)</h1>
-  <p><strong>The all-in-one open-source engineering stack for Unitree G1, G1+, H2-X, R1, Go2, As2-W &amp; B2-Ex robots — from Quest 3 whole-body teleoperation and 9-layer 3D semantic maps to motion retargeting, Sim2Real checks, and industrial quadruped patrol.</strong></p>
+  <p><strong>The all-in-one open-source runnable engineering stack for Unitree G1, G1+, H2-X, R1, Go2, As2-W &amp; B2-Ex robots — browser 9-layer semantic map editor + Nav2 KeepoutFilter exporter, Quest 3 WebXR + 7-DoF IK + MuJoCo/SDK2 teleop, local HTTP/SSE/WebSocket control bridge, ROS 2 CycloneDDS recipes, and industrial patrol workflows.</strong></p>
   <p>
     <span>🌎 <strong>English</strong></span> |
     <a href="README_zh.md">🇨🇳 简体中文</a>
@@ -106,15 +106,16 @@ Ready-to-run templates for physical Unitree labs (core `guma` CLI stays pure Pyt
 
 ## 🧩 What's Included
 
-The `guma` CLI unifies our **3 Core Pillars** and **6 Companion Modules** into one star-concentrated entry point:
+The `guma` CLI unifies our **4 Core Pillars** and **5 Companion Modules** into one star-concentrated entry point:
 
-### Core Pillars
+### Core Pillars (`v2.0.0` Runnable Tools)
 
 | Pillar Repository | CLI Entry | Focus |
 | --- | --- | --- |
-| [**`unitree-sonic-quest3-teleop`**](https://github.com/guma-robots/unitree-sonic-quest3-teleop) (`MIT`) | `sonic-quest3-teleop` (companion) / `guma teleop` (bundled) | Companion repo: Quest 3 + SONIC UDP bridge (`30–120 Hz`) &amp; URDF per-joint `0.90x` limiter; bundled `guma teleop` runs snapshot checks &amp; a synthetic `127.0.0.1` UDP loopback watchdog demo |
-| [**`unitree-layered-semantic-map`**](https://github.com/guma-robots/unitree-layered-semantic-map) (`Apache-2.0`) | `unitree-semantic-map` (companion) / `guma map` (bundled) | Companion repo: 9-layer 3D semantic maps, multi-floor routing &amp; HTML5 viewer; bundled `guma map` validates single-plane `L1–L9` maps &amp; plans 2D point-path A* routes avoiding `L7` keep-out polygons |
-| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission) (`Apache-2.0`) | `unitree-inspection-mission` (companion) / `guma mission` (bundled) | Companion repo: industrial patrol mission workflows for B2, B2-Ex, As2-W &amp; Go2-W; bundled `guma mission` validates waypoint closure, 2D hazard geofences &amp; E-stop checks |
+| [**`unitree-layered-semantic-map`**](https://github.com/guma-robots/unitree-layered-semantic-map) (`v2.0.0`, `Apache-2.0`) | `unitree-semantic-map` (companion) / `guma map` (bundled) | Companion repo: local browser 9-layer semantic map editor (`edit`), ROS 2 `.pgm/.yaml` &amp; ASCII `.pcd` importer, Nav2 `KeepoutFilter` + `FollowWaypoints` exporter &amp; multi-floor A* router; bundled `guma map` validates `L1–L9` maps &amp; plans 2D A* routes |
+| [**`unitree-sonic-quest3-teleop`**](https://github.com/guma-robots/unitree-sonic-quest3-teleop) (`v2.0.0`, `MIT`) | `sonic-quest3-teleop` (companion) / `guma teleop` (bundled) | Companion repo: browser &amp; Meta Quest 3 WebXR console (`127.0.0.1:8766`), pure-Python 7-DoF dual-arm DLS IK, live `MuJoCo` (`3.10` &amp; `4.0`) + `unitree_sdk2_python` `rt/arm_sdk` backends, `0.90x` URDF limiter &amp; E-stop watchdog; bundled `guma teleop` runs snapshot checks &amp; synthetic UDP loopback demo |
+| [**`unitree-app-bridge-sdk`**](https://github.com/guma-robots/unitree-app-bridge-sdk) (`v2.0.0`, `Apache-2.0`) | `unitree-bridge` (companion) · host diagnostics via `guma doctor` | Companion repo: local HTTP + SSE + RFC 6455 WebSocket robot control bridge (`127.0.0.1:8899`) with live HTML5 telemetry/WASD/E-stop dashboard, 50 Hz `--backend sim` &amp; official `unitree_sdk2_python` `--backend sdk2` (`G1`/`Go2`/`B2`); `guma doctor` runs host ROS 2 / CycloneDDS XML diagnostics |
+| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission) (`v1.0.1`, `Apache-2.0`) | `unitree-inspection-mission` (companion) / `guma mission` (bundled) | Companion repo: industrial patrol mission workflows for B2, B2-Ex, As2-W &amp; Go2-W; bundled `guma mission` validates waypoint closure, 2D hazard geofences &amp; E-stop checks |
 
 ### Integrated Companion Modules
 
@@ -124,7 +125,6 @@ The `guma` CLI unifies our **3 Core Pillars** and **6 Companion Modules** into o
 | [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster) (`Apache-2.0`) | `motion-cluster-cli` (companion) / `guma retarget` (bundled) | Companion repo: motion clustering &amp; Canvas plots; bundled `guma retarget` runs descriptor-level `0.90x` kinematic QA checks |
 | [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1) (`AGPL-3.0`) | `unitree-brain-v1` (companion) / `guma brain-v1` (bundled) | Companion repo: single-robot skill registry &amp; tool export; bundled `guma brain-v1` audits skill execution plans with read-only &amp; E-stop guards |
 | [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench) (`Apache-2.0`) | `unitree-sim2real` (companion) / `guma sim2real` (bundled) | Companion repo: Isaac Lab 3.0, MuJoCo &amp; SDK2 alignment; bundled `guma sim2real` runs offline joint bijection, `0.90x` PD/torque, Hz decimation &amp; quaternion checks |
-| [**`unitree-app-bridge-sdk`**](https://github.com/guma-robots/unitree-app-bridge-sdk) (`Apache-2.0`) | `unitree-app-bridge` (companion) · host diagnostics via `guma doctor` | Standalone companion repo for offline app-to-robot control bridge &amp; damping stop guard; `guma doctor` in this repo runs host ROS 2 / CycloneDDS XML diagnostics |
 | [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools) (`MIT`) | `dexhand-can-cli` (companion) / `guma can` (bundled) | Companion repo: CAN 2.0A/2.0B frame codecs; bundled `guma can` diagnoses offline SocketCAN candump logs with SMBus CRC-8 &amp; heartbeat checks |
 
 ## ⚠️ Hardware Safety Note
