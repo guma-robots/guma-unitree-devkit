@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "guma-unitree-devkit"
 version = "1.2.0"
-description = "Zero-dependency unified Python CLI exposing 10 offline commands (catalog + 9 pre-flight validators) across all 10 GUMA Robots Unitree code repositories."
+description = "All-in-one open-source robotics toolkit for Unitree G1, H2-X, R1, Go2, As2-W & B2-Ex: teleop, 3D maps, retargeting & patrol."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"

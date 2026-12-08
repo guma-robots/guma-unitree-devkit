@@ -1,49 +1,143 @@
-# GUMA Unitree Devkit (`guma-unitree-devkit`)
+<div align="center">
+  <img src="https://www.lllrobots.com/assets/github-media/hero_banner_guma_unitree.png" alt="GUMA Unitree Toolkit — Open-Source Stack for Unitree Robots" width="100%">
+  <h1>GUMA Unitree Toolkit (<code>guma-unitree-devkit</code>)</h1>
+  <p><strong>The all-in-one open-source engineering stack for Unitree G1, G1+, H2-X, R1, Go2, As2-W &amp; B2-Ex robots — from Quest 3 whole-body teleoperation and 9-layer 3D semantic maps to motion retargeting, Sim2Real checks, and industrial quadruped patrol.</strong></p>
+  <p>
+    <span>🌎 <strong>English</strong></span> |
+    <a href="README_zh.md">🇨🇳 简体中文</a>
+  </p>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563EB?style=flat-square" alt="Apache-2.0 License"></a>
+    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"></a>
+    <img src="https://img.shields.io/badge/Unitree-G1%20%7C%20H2--X%20%7C%20R1%20%7C%20Go2%20%7C%20As2--W%20%7C%20B2--Ex-0F172A?style=flat-square" alt="Unitree Whole Robots">
+    <a href="https://www.lllrobots.com/studio-demo/?lang=en&utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit"><img src="https://img.shields.io/badge/3D_Sandbox-Try_Free_Online-16A34A?style=flat-square" alt="Zero-Login 3D Sandbox"></a>
+    <a href="https://www.lllrobots.com/en/opensource-hub.html?utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit"><img src="https://img.shields.io/badge/Docs-Open_Source_Hub-7C3AED?style=flat-square" alt="Open Source Hub"></a>
+  </p>
+  <p>
+    <a href="#-live-robot-demos"><strong>Live Demos</strong></a> ·
+    <a href="#-quickstart-30-seconds"><strong>Quickstart</strong></a> ·
+    <a href="#-architecture"><strong>Architecture</strong></a> ·
+    <a href="#-supported-unitree-robots"><strong>Supported Robots</strong></a> ·
+    <a href="#-whats-included"><strong>Modules</strong></a> ·
+    <a href="#-guma-commercial-studios"><strong>GUMA Studios</strong></a>
+  </p>
+</div>
 
-**`guma-unitree-devkit` (`v1.2.0`)** is a zero-runtime-dependency, pure-Python 3.10+ stdlib unified CLI (`guma`) exposing **10 offline subcommands** (`catalog`, `doctor`, `map`, `teleop`, `retarget`, `bench`, `can`, `brain-v1`, `mission`, `sim2real`) verified by **60 offline unit tests** across all **10 flagship code repositories** (`11` public repos including `.github`) under the **GUMA Robots** open-source engineering suite (`github.com/guma-robots`) for complete Unitree platforms (G1, G1 EDU, G1+, H2 / H2-X, R1, Go2 EDU, Go2-W, As2 EDU, As2-W, B2, and B2-Ex). Every subcommand runs strictly offline on local regular files (capped at `2 MiB`, rejecting symlinks, UNC/device paths, duplicate JSON keys, lone UTF-16 surrogates, nonstandard `NaN`/`Infinity`, and XML `<!DOCTYPE`/`<!ENTITY>`) with zero application network calls and zero actuator writes.
+## 🎬 Live Robot Demos
 
-## 1. Per-Command Support Matrix (`10` Subcommands)
+> Click any live GIF below to watch the full **1080p MP4** real-hardware / real-engine clip.
 
-| Command | Sibling Repository & License | Supported Profiles / Scope | Offline Verification Coverage |
-| --- | --- | --- | --- |
-| `guma catalog` | [`guma-robots`](https://github.com/guma-robots) (`10` code repos · `Apache-2.0` / `MIT` / `AGPL-3.0`) | All listed complete Unitree platforms (humanoid + quadruped) | Filter all 10 code repos (incl. `unitree-app-bridge-sdk`, `unitree-quadruped-inspection-mission`, `unitree-sim2real-preflight-bench`) & detect local checkouts (`--workspace`) |
-| `guma doctor` | Host SDK2 / ROS 2 / CycloneDDS `0.10.2` | Generic ROS 2 host | Python >= 3.10, ASCII `ROS_DOMAIN_ID` (`0..101`), `rmw_cyclonedds_cpp`, strict CycloneDDS `0.10.2` subset XML & lease syntax |
-| `guma map` | [`unitree-layered-semantic-map`](https://github.com/guma-robots/unitree-layered-semantic-map) (`Apache-2.0`) | 2D floor plans (G1 / Go2 / As2 / B2) | `L1`–`L9` containers, exact `Decimal -> Fraction` coords, simple polygon rings, boundary intersection & full containment |
-| `guma teleop` | [`unitree-sonic-quest3-teleop`](https://github.com/guma-robots/unitree-sonic-quest3-teleop) (`MIT`) | Single 6-DoF VR snapshot | Unit quaternion, strict Boolean `dead_man` / `estop`, overflow-safe scaled velocity caps (`--safety-scale`) |
-| `guma retarget` | [`humanoid-motion-retarget-cluster`](https://github.com/guma-robots/humanoid-motion-retarget-cluster) (`Apache-2.0`) | `g1_edu` (29-DoF), `h2_x` (31-DoF) | Synthetic QA default caps for FPS, DoF, peak joint velocity/torque, and torso tilt |
-| `guma bench` | [`unitree-box-carrying-bench`](https://github.com/guma-robots/unitree-box-carrying-bench) (`Apache-2.0`) | `g1_edu`, `h2_x` replay traces | 7-state FSM transitions, terminal `place`/`safe_abort` check (`--allow-partial`), synthetic QA payload/reach |
-| `guma can` | [`dexhand-can-protocol-tools`](https://github.com/guma-robots/dexhand-can-protocol-tools) (`MIT`) | Classic CAN 2.0 (`0x200`–`0x2FF`) | Strict 11/29-bit ID widths, per-stream heartbeat (`>=2` frames), SMBus CRC-8 (`0x07`), ISO 11898-1 FD/RTR validation |
-| `guma brain-v1` | [`unitree-embodied-brain-v1`](https://github.com/guma-robots/unitree-embodied-brain-v1) (`AGPL-3.0`) | Single-robot skill plans | Strict param schemas, stale-heartbeat E-stop latching, default `read_only`, plan-level motion suppression |
-| `guma mission` | [`unitree-quadruped-inspection-mission`](https://github.com/guma-robots/unitree-quadruped-inspection-mission) (`Apache-2.0`) | `b2`, `b2_ex`, `as2_w`, `go2_w` missions | Zone-1 Ex & heavy-duty fire gates, exact rational `<=0.05 m` dock loop closure (`--allow-open-loop`), exact hazard polygon checks, `estop_tested` guard |
-| `guma sim2real` | [`unitree-sim2real-preflight-bench`](https://github.com/guma-robots/unitree-sim2real-preflight-bench) (`Apache-2.0`) | `g1_29dof`, `h2_x_31dof`, `go2_12dof`, `b2_12dof` | Exact rational `0.90x` PD `kp`/`kd`/torque caps, exact `low_level_hz % policy_hz == 0` decimation, undamped guard, `wxyz`/`xyzw` remap & gantry checklist |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_stage_choreo_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_stage_choreo.gif" width="100%" alt="Unitree G1 Multi-Robot Stage Choreography"></a><br>
+      <strong>Unitree G1 Multi-Robot Stage Choreography</strong><br><sub>Synchronized multi-unit Unitree G1 stage performance (click for 1080p)</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_battle_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_battle.gif" width="100%" alt="Unitree G1-Boxing Live Ring Battle"></a><br>
+      <strong>Unitree G1-Boxing Live Ring Battle</strong><br><sub>Dual Unitree G1 whole-body dynamic combat &amp; balance (click for 1080p)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_box_carrying_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_box_carrying.gif" width="100%" alt="Unitree G1 Autonomous Box Carrying"></a><br>
+      <strong>Unitree G1 Autonomous Box Carrying</strong><br><sub>Bimanual loco-manipulation &amp; showroom transport workflow (click for 1080p)</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_teleop_sonic_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_teleop_sonic.gif" width="100%" alt="Unitree G1 Quest 3 + SONIC Teleoperation"></a><br>
+      <strong>Quest 3 + SONIC Whole-Body Teleop</strong><br><sub>30–120 Hz UDP bridge with URDF joint clamping &amp; E-stop watchdog (click for 1080p)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_semantic_map_studio_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_semantic_map_studio.gif" width="100%" alt="GUMA Robots Studio 9-Layer Semantic Map"></a><br>
+      <strong>9-Layer 3D Semantic SLAM Map</strong><br><sub>Waypoints, geofences &amp; multi-zone indoor navigation (click for 1080p)</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_motion_studio_retarget_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_motion_studio_retarget.gif" width="100%" alt="GUMA Motion Studio Physics Retargeting"></a><br>
+      <strong>Physics-Screened Motion Retargeting</strong><br><sub>Video-to-Unitree G1 whole-body motion retargeting &amp; clustering (click for 1080p)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_as2w_oilfield_mission_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_as2w_oilfield_mission.gif" width="100%" alt="Unitree As2-W Oilfield Inspection Digital Twin"></a><br>
+      <strong>Unitree As2-W Oilfield Patrol Digital Twin</strong><br><sub>Autonomous hazard-zone routing &amp; inspection mission workflows (click for 1080p)</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_sim2real_robustness_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_sim2real_robustness.gif" width="100%" alt="Unitree G1 Sim2Real Push Recovery"></a><br>
+      <strong>Unitree G1 Push-Recovery &amp; Sim2Real</strong><br><sub>Isaac Lab / MuJoCo / CycloneDDS alignment &amp; disturbance recovery (click for 1080p)</sub>
+    </td>
+  </tr>
+</table>
 
-## 2. Architecture & Clean-Room Safety Diagrams
+## ⚡ Quickstart (30 Seconds)
 
-![guma-unitree-devkit Unified CLI Architecture](docs/arch_pipeline.svg)
-
-![Fail-Closed Pre-Flight Safety Boundary](docs/safety_gate_flow.svg)
-
-![Open-Source Devkit vs Optional Commercial Software](docs/opencore_scope.svg)
-
-## 3. Quickstart & One-Line Install (`pip` / Pure Stdlib)
-
-- **Runtime requirement**: **Python 3.10+ standard library only** (`dependencies = []`, zero third-party runtime packages).
-- **One-line install into a virtualenv**:
+Lightweight Python `3.10+` toolkit that runs out of the box with no third-party runtime packages required:
 
 ```bash
-# Install directly from GitHub (zero third-party runtime dependencies)
 pip install --no-deps git+https://github.com/guma-robots/guma-unitree-devkit.git
-# Or from a local clone (using `--no-build-isolation` requires `setuptools>=68` in the active env):
-pip install --no-deps --no-build-isolation .
-
-# Verify the installed `guma` console entrypoint
-guma --version
-guma --help
-guma catalog
+guma catalog                                             # Explore all modules & supported Unitree robots
+guma sim2real examples/sample_sim2real_bundle.json       # Run Isaac Lab / MuJoCo / SDK2 alignment check
 ```
 
+<p align="center"><img src="https://www.lllrobots.com/assets/github-media/quickstart_terminal_preview.png" width="92%" alt="GUMA Unitree Toolkit CLI Quickstart Preview"></p>
+
+## 🏗️ Architecture
+
+<p align="center"><img src="https://www.lllrobots.com/assets/github-media/arch_guma_unitree_stack.png" width="100%" alt="GUMA Unitree Full-Stack Architecture"></p>
+
+## 🤖 Supported Unitree Robots
+
+<p align="center"><img src="https://www.lllrobots.com/assets/github-media/hardware_support_matrix.png" width="100%" alt="Supported Unitree Whole-Robot Matrix"></p>
+
+## 🧩 What's Included
+
+The `guma` CLI unifies our **3 Core Pillars** and **6 Companion Modules** into one star-concentrated entry point:
+
+### Core Pillars
+
+| Pillar Repository | CLI Entry | Focus |
+| --- | --- | --- |
+| [**`unitree-sonic-quest3-teleop`**](https://github.com/guma-robots/unitree-sonic-quest3-teleop) (`MIT`) | `guma teleop` / `sonic-quest3-teleop` | Local `127.0.0.1` UDP loopback teleop bridge (`30–120 Hz`), URDF per-joint `0.90x` soft clamping &amp; E-stop watchdog for Unitree G1 / H2-X |
+| [**`unitree-layered-semantic-map`**](https://github.com/guma-robots/unitree-layered-semantic-map) (`Apache-2.0`) | `guma map` | 9-layer 3D semantic maps, obstacle geofences &amp; autonomous navigation waypoints for Unitree G1, Go2, As2-W &amp; B2 fleets |
+| [**`unitree-quadruped-inspection-mission`**](https://github.com/guma-robots/unitree-quadruped-inspection-mission) (`Apache-2.0`) | `guma mission` | Autonomous patrol mission planner, 3D hazard zones &amp; thermal/gas workflows for Unitree B2, B2-Ex, As2-W &amp; Go2-W |
+
+### Integrated Companion Modules
+
+| Module | CLI Command | Focus |
+| --- | --- | --- |
+| [**`unitree-box-carrying-bench`**](https://github.com/guma-robots/unitree-box-carrying-bench) (`Apache-2.0`) | `guma bench` | Humanoid loco-manipulation &amp; 7-state box-carrying benchmark for Unitree G1 / H2-X |
+| [**`humanoid-motion-retarget-cluster`**](https://github.com/guma-robots/humanoid-motion-retarget-cluster) (`Apache-2.0`) | `guma retarget` | Motion retargeting, joint-limit QA &amp; choreography clustering for Unitree G1 / H2-X |
+| [**`unitree-embodied-brain-v1`**](https://github.com/guma-robots/unitree-embodied-brain-v1) (`AGPL-3.0`) | `guma brain-v1` | Open robot skill registry &amp; LLM/VLM tool-calling schema with safe execution defaults |
+| [**`unitree-sim2real-preflight-bench`**](https://github.com/guma-robots/unitree-sim2real-preflight-bench) (`Apache-2.0`) | `guma sim2real` | Isaac Lab 3.0, MuJoCo &amp; CycloneDDS joint-mapping, PD gain &amp; quaternion alignment |
+| [**`unitree-app-bridge-sdk`**](https://github.com/guma-robots/unitree-app-bridge-sdk) (`Apache-2.0`) | `guma doctor` | Host ROS 2 / CycloneDDS `0.10.2` diagnostics &amp; App/DDS bridge utilities |
+| [**`dexhand-can-protocol-tools`**](https://github.com/guma-robots/dexhand-can-protocol-tools) (`MIT`) | `guma can` | Classic CAN 2.0A/2.0B frame encoding, CRC-8 verification &amp; SocketCAN log replay |
+
+## 🚀 GUMA Commercial Studios (Turnkey Hardware + Software)
+
+<p align="center"><img src="https://www.lllrobots.com/assets/github-media/studio_ui_showcase.png" width="100%" alt="GUMA Robots Studio and GUMA Motion Studio UI"></p>
+
+| Layer | Open-Source Toolkit (`Apache-2.0`, This Repo) | Optional Commercial `GUMA Robots Studio` &amp; `GUMA Motion Studio` |
+| --- | --- | --- |
+| **Engineering CLI &amp; Core Modules** | Included: unified `guma` CLI, 10 offline workflow commands, URDF/DDS/Sim2Real checks &amp; sample configs | Commercial fleet orchestration, multi-session 3D map alignment, geofencing &amp; remote engineering support |
+| **Performance &amp; Complete-Robot Supply** | Open simulation &amp; developer diagnostics (no live motor writes) | **GUMA Motion Studio** 7-mode Unitree G1 choreography console + complete Unitree G1 / H2-X / R1 / Go2 / As2-W / B2-Ex supply |
+
+- **Zero-Login 3D Virtual Sandbox**: [Launch GUMA Robots Studio 3D Sandbox](https://www.lllrobots.com/studio-demo/?lang=en&utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit)
+- **Shanghai Experience Center**: [Book an On-Site Visit or Live Video Demo](https://www.lllrobots.com/en/shanghai-showroom.html?utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit) — 1F, Bldg 3, Zone B, Lane 188 Yizhou Rd, Shanghai
+- **Complete Unitree Robot Quotes (EXW / FOB / DDP)**: [Request a Written Quote Within 1 Business Day](https://www.lllrobots.com/en/contact.html?source=g1-edu&utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit#rfq-form)
+- **Overseas WhatsApp Business**: [+86 199 0379 9558](https://wa.me/8619903799558?text=Hi%20GUMA%20Robots%2C%20I%20found%20guma-unitree-devkit%20on%20GitHub%20and%20would%20like%20a%20Unitree%20quote.) · **Hotline**: `+86 400-160-6010`
+
+## ⚠️ Hardware Safety Note
+
+- All `guma` CLI commands run locally without connecting to physical motors.
+- Bundled numeric limits are conservative synthetic defaults; verify official Unitree SKU datasheets, EDU SDK2 tier eligibility (note: consumer `AIR/PRO` tiers do not support SDK2 secondary development), hazardous-zone permits (e.g., `Unitree B2-Ex`), `unitree_mujoco` simulation, a wired hardware E-stop, and a load-rated overhead gantry before field operation.
+- Multi-robot stage choreography is scoped to safety-gated **Unitree G1**; **Unitree H2 / H2-X** is scoped to bipedal research and static exhibition.
+
+<details>
+<summary><strong>🛠️ Development, Full CLI Reference &amp; Testing</strong></summary>
+
 ```bash
-# Run all 9 offline validators against bundled synthetic examples (--strict CI mode)
+# Run all bundled CLI workflows locally
 guma doctor --dds-xml examples/sample_cyclonedds.xml --strict
 guma map examples/sample_semantic_map.json --strict
 guma teleop examples/sample_teleop_frame.json --strict
@@ -54,33 +148,10 @@ guma brain-v1 examples/sample_brain_plan.json --strict
 guma mission examples/sample_quadruped_mission.json --strict
 guma sim2real examples/sample_sim2real_bundle.json --strict
 
-# Execute the offline unit test suite without installing (zero bytecode written)
+# Run the offline unit test suite (Python 3.10+ stdlib only)
 python3 -IB -m unittest discover -s tests -v
 ```
 
-### Structured Exit Codes
+See [`SECURITY.md`](SECURITY.md), [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), and [`COMMERCIAL_LICENSE.md`](COMMERCIAL_LICENSE.md) for security boundaries and licensing details.
 
-- `0`: All checks passed (or non-strict report mode completed without input errors).
-- `1`: Semantic, schema, or safety check failed under `--strict`.
-- `2`: Fail-closed argument or input error (invalid CLI flag, `NaN`/negative threshold, missing file, symlink/UNC/device path, >2 MiB file, binary NUL byte, duplicate JSON key, lone surrogate, or malformed JSON), emitted as structured JSON (`ensure_ascii=True, allow_nan=False`).
-
-## 4. Open-Source Suite vs. Optional Commercial Software (`GUMA Robots`)
-
-- **Open-Source (`Apache-2.0`, this repository)**: Offline CLI validators, JSON/XML/candump/mission/Sim2Real diagnostics, and synthetic QA fixtures under [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Sibling repositories are governed by their own checked-in `LICENSE` files (`MIT`, `Apache-2.0`, or `GNU AGPL-3.0`).
-- **Optional Commercial Software**: **GUMA Robots Studio** (commercial fleet mapping, electronic geofencing, and showroom navigation console) and **GUMA Motion Studio** (commercial 7-mode choreography console with simulation-screened motion workflows; physical floor rehearsal required before live stage events). See [`COMMERCIAL_LICENSE.md`](COMMERCIAL_LICENSE.md).
-
-## 5. Live 3D Sandbox, Experience Center & Commercial Desk
-
-- **Open-Source Ecosystem Hub**: <https://www.lllrobots.com/en/opensource-hub.html?utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit>
-
-- **Zero-Login 3D Virtual Sandbox**: [Launch GUMA Robots Studio 3D Sandbox](https://www.lllrobots.com/studio-demo/?lang=en&utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit)
-
-- **Shanghai Experience Center**: [Book an On-Site Visit or Video Walkthrough](https://www.lllrobots.com/en/shanghai-showroom.html?utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit) — 1F, Bldg 3, Zone B, Lane 188 Yizhou Rd, Shanghai
-
-- **Request a Written Unitree Complete-Robot Quote (EXW / FOB / DDP)**: <https://www.lllrobots.com/en/contact.html?source=g1-edu&utm_source=github&utm_medium=readme&utm_campaign=guma-unitree-devkit#rfq-form>
-
-- **Overseas WhatsApp Business**: [+86 199 0379 9558](https://wa.me/8619903799558?text=Hi%20GUMA%20Robots%2C%20I%20found%20guma-unitree-devkit%20on%20GitHub%20and%20would%20like%20a%20Unitree%20quote.) · **Hotline**: `+86 400-160-6010`
-
-## 6. Honest Engineering & Physical Safety Boundaries
-
-Numeric profile limits in `retarget`, `bench`, `mission`, and `sim2real` are **synthetic offline QA defaults**, not vendor-certified hardware ratings, and `teleop` validates a single serialized snapshot rather than a live runtime stream. Physical robot deployment remains `PENDING` until validated against model-specific Unitree SKU sheets, hazardous-zone Ex certifications (such as `Unitree B2-Ex` site permits), `unitree_mujoco` dry-runs, a wired hardware emergency stop, and a load-rated overhead gantry for bipedal humanoids. Unitree H2 / H2-X remains scoped to bipedal research and static display rather than commercial stage dancing.
+</details>
