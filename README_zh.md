@@ -1,5 +1,6 @@
+> **双核心旗舰系统架构仓**：欢迎访问我们的两大顶会论文级核心系统仓 —— [**`guma-robots-studio`**](https://github.com/guma-robots/guma-robots-studio)（去遥控自主空间探索 × 具身大脑 32 项全人机交互能力总线）与 [**`guma-motion-studio`**](https://github.com/guma-robots/guma-motion-studio)（7 场景多机全身编排 · `~19 ms` 神经接缝拼接 · 50 Hz 物理防抖修复）。
+
 <div align="center">
-  <img src="https://www.lllrobots.com/assets/github-media/hero_banner_guma_unitree.png" alt="GUMA Unitree Toolkit 宇树全栈开源工具箱" width="100%">
   <h1>GUMA Unitree Toolkit · 宇树全栈开源工具箱</h1>
   <p><strong>面向宇树 G1 / G1+ / H2-X / R1 / Go2 / As2-W / B2-Ex 整机的一站式可运行开源工程栈（全组织 10/10 仓库 100% 真可用 · 合计 433 项实测单测全绿 · 纯 Python 3.10+ 标准库）：浏览器 9 层语义地图编辑器 + Nav2 导出、Quest 3 WebXR + 7-DoF 逆解遥操作、本地 HTTP/SSE/WebSocket 控制桥、CycloneDDS 体检与 ROS 2 Docker、50 Hz 搬箱与 20 Hz 巡检数字孪生及具身技能安全沙箱。</strong></p>
   <p>
@@ -16,41 +17,15 @@
   </p>
 </div>
 
-## 🎬 真机与引擎实拍演示
+## 🎬 多场景真机与物理仿真演示
 
-> 点击下方任意自动播放动图，即可直接观看 **1080P 高清 MP4** 完整实拍视频。
-
-<p align="center">
-  <a href="https://www.lllrobots.com/assets/github-media/vid_guma_motion_studio_girlgroup_split_en_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_guma_motion_studio_girlgroup_split.gif" width="96%" alt="AI 多机群舞编舞 vs 真实宇树 G1 群舞左右同屏对比"></a><br>
-  <strong>AI 多机群舞编舞 vs 真实宇树 G1 舞台齐舞（左右同屏对比）</strong><br>
-  <sub>左屏：节拍拆解 → 5 种队形自动生成 → 50 Hz SONIC 1.1 物理防碰与限位门控 → 同步片段导出 · 右屏：多台真实宇树 G1 同步齐舞（点击看 1080P 原片）</sub>
-</p>
+> 点击下方任意预览动图，即可观看完整 **1080P 高清 MP4** 真机与闭环仿真片段。
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_stage_choreo_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_stage_choreo.gif" width="100%" alt="宇树 G1 多机舞台编舞"></a><br>
-      <strong>宇树 G1 多机舞台编舞</strong><br><sub>多台纯宇树 G1 同步舞台表演（点击看 1080P 原片）</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_battle_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_battle.gif" width="100%" alt="宇树 G1-Boxing 擂台对战"></a><br>
-      <strong>宇树 G1-Boxing 擂台对战</strong><br><sub>双机 G1 全身动态格斗与平衡恢复（点击看 1080P 原片）</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_box_carrying_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_box_carrying.gif" width="100%" alt="宇树 G1 真机自主搬箱"></a><br>
-      <strong>宇树 G1 自主搬箱仿真台（<code>v2.0.0</code>）</strong><br><sub>50 Hz ZMP 与力矩/防滑物理仿真、Canvas 工作台、蒙特卡洛压测与 MuJoCo MJCF 导出（点击看 1080P 原片）</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_teleop_sonic_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_teleop_sonic.gif" width="100%" alt="Quest 3 + SONIC 全身遥操作"></a><br>
-      <strong>Quest 3 + SONIC 全身遥操作</strong><br><sub>30–120 Hz 本地 UDP 桥接 + URDF 逐关节限位与急停看门狗</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_semantic_map_studio_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_semantic_map_studio.gif" width="100%" alt="GUMA Robots Studio 9 层语义地图"></a><br>
-      <strong>9 层 3D 语义 SLAM 导航地图</strong><br><sub>航点规划、电子围栏与多区域自主巡航（点击看 1080P 原片）</sub>
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_battle_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_battle.gif" width="100%" alt="宇树 G1 双机动态格斗与平衡"></a><br>
+      <strong>双机 G1 全身动态格斗与平衡恢复</strong><br><sub>高动态对抗冲击下的实时平衡恢复与上肢防护（点击看 1080P 原片）</sub>
     </td>
     <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_motion_studio_retarget_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_motion_studio_retarget.gif" width="100%" alt="宇树 G1 运动学重定向"></a><br>
@@ -59,12 +34,32 @@
   </tr>
   <tr>
     <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_box_carrying_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_box_carrying.gif" width="100%" alt="宇树 G1 自主搬箱仿真台"></a><br>
+      <strong>宇树 G1 自主搬箱仿真台（<code>v2.0.0</code>）</strong><br><sub>50 Hz ZMP 与力矩/防滑物理仿真、Canvas 工作台、蒙特卡洛压测与 MuJoCo MJCF 导出（点击看 1080P 原片）</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_teleop_sonic_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_teleop_sonic.gif" width="100%" alt="Quest 3 + SONIC 全身遥操作"></a><br>
+      <strong>Quest 3 + SONIC 全身遥操作（<code>v2.0.0</code>）</strong><br><sub>浏览器/Quest 3 WebXR、7-DoF DLS 逆解、MuJoCo 3.10/4.0 与 <code>rt/arm_sdk</code>（点击看 1080P 原片）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_semantic_map_studio_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_semantic_map_studio.gif" width="100%" alt="9 层 3D 语义 SLAM 导航地图"></a><br>
+      <strong>9 层 3D 语义 SLAM 导航地图（<code>v2.0.0</code>）</strong><br><sub>航点规划、电子围栏、Nav2 <code>KeepoutFilter</code> 与跨楼层 A* 寻路（点击看 1080P 原片）</sub>
+    </td>
+    <td align="center" width="50%">
       <a href="https://www.lllrobots.com/assets/github-media/vid_as2w_oilfield_mission_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_as2w_oilfield_mission.gif" width="100%" alt="宇树 As2-W 油田巡检数字孪生"></a><br>
       <strong>宇树 As2-W 油田巡检数字孪生（<code>v2.0.0</code>）</strong><br><sub>20 Hz 巡检仿真器、浏览器 2D 控制台、红外/气体告警暂停与 Nav2 <code>FollowWaypoints</code> 导出（点击看 1080P 原片）</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_sim2real_robustness_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_sim2real_robustness.gif" width="100%" alt="宇树 G1 Sim2Real 抗扰动压测"></a><br>
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_sim2real_robustness_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_sim2real_robustness.gif" width="100%" alt="宇树 G1 抗推搡恢复与 CycloneDDS 体检"></a><br>
       <strong>宇树 G1 抗推搡恢复与 CycloneDDS 体检（<code>v2.0.0</code>）</strong><br><sub><code>cyclonedds-doctor</code> 网卡/UDP/Docker 诊断 + Isaac Lab / MuJoCo / SDK2 对齐（点击看 1080P 原片）</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://www.lllrobots.com/assets/github-media/vid_g1_stage_choreo_1080p.mp4"><img src="https://www.lllrobots.com/assets/github-media/gif_g1_stage_choreo.gif" width="100%" alt="多台宇树 G1 队形协同执行"></a><br>
+      <strong>多机 G1 队形协同执行</strong><br><sub>多台 G1 轨迹同步执行（完整系统规范见 <a href="https://github.com/guma-robots/guma-motion-studio"><code>guma-motion-studio</code></a>）</sub>
     </td>
   </tr>
 </table>
