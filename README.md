@@ -16,6 +16,9 @@
     <a href="https://www.lllrobots.com/en/opensource-hub.html"><img src="https://img.shields.io/badge/Docs-Open_Source_Hub-7C3AED?style=flat-square" alt="Open Source Hub"></a>
   </p>
   <p>
+    <sub><strong>Systems &amp; Benchmarks:</strong> <a href="https://github.com/guma-robots/guma-robots-studio"><code>guma-robots-studio</code></a> (L0–L6 Explorer + <a href="https://github.com/guma-robots/guma-robots-studio/blob/main/tools/validate_semantic_map.py"><code>validate_semantic_map.py</code></a>) &middot; <a href="https://github.com/guma-robots/guma-motion-studio"><code>guma-motion-studio</code></a> (50 Hz Orchestrator + <a href="https://github.com/guma-robots/guma-motion-studio/blob/main/tools/audit_seam_continuity.py"><code>audit_seam_continuity.py</code></a>) &middot; <a href="https://www.lllrobots.com/studio-demo/">Interactive 3D Studio Sandbox</a> &middot; <a href="https://www.lllrobots.com/en/opensource-hub.html">Open-Source Stack Benchmarks</a></sub>
+  </p>
+  <p>
     <a href="#-live-robot-demos"><strong>Live Demos</strong></a> ·
     <a href="#-quickstart-30-seconds"><strong>Quickstart</strong></a> ·
     <a href="#-lab-ready-recipes-recipes"><strong>Recipes</strong></a> ·
