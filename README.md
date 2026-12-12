@@ -49,7 +49,7 @@
       <strong>Unitree G1 Autonomous Box Carrying (<code>v2.0.0</code>)</strong><br><sub>50 Hz ZMP &amp; torque/slip physics simulator, Canvas Studio, Monte-Carlo sweep &amp; MuJoCo MJCF exporter (click for 1080p)</sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/studio-demo/"><img src="https://cdn.lllrobots.com/assets/gifs/studio_ops/op_ms_05_zero_drop_50hz.webp" width="100%" alt="50 Hz Whole-Body Motion Control and Loopback Demo"></a><br>
+      <a href="https://www.lllrobots.com/studio-demo/"><img src="https://cdn.lllrobots.com/assets/gifs/studio_ops/op_ms_02_prompt_motion_physics.webp" width="100%" alt="50 Hz Whole-Body Motion Control and Loopback Demo"></a><br>
       <strong>50 Hz Motion Control &amp; Loopback Watchdog (<code>v1.4.0</code>)</strong><br><sub>Live 3D Sandbox telemetry, 7-DoF IK safety clamping &amp; 127.0.0.1 UDP E-stop watchdog (click for <a href="https://www.lllrobots.com/studio-demo/">3D Studio Sandbox</a>)</sub>
     </td>
   </tr>

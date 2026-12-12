@@ -38,7 +38,7 @@
       <strong>宇树 G1 自主搬箱仿真台（<code>v2.0.0</code>）</strong><br><sub>50 Hz ZMP 与力矩/防滑物理仿真、Canvas 工作台、蒙特卡洛压测与 MuJoCo MJCF 导出（点击看 1080P 原片）</sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://www.lllrobots.com/studio-demo/"><img src="https://cdn.lllrobots.com/assets/gifs/studio_ops/op_ms_05_zero_drop_50hz.webp" width="100%" alt="50 Hz 全身运动控制与 UDP 环回看门狗演示"></a><br>
+      <a href="https://www.lllrobots.com/studio-demo/"><img src="https://cdn.lllrobots.com/assets/gifs/studio_ops/op_ms_02_prompt_motion_physics.webp" width="100%" alt="50 Hz 全身运动控制与 UDP 环回看门狗演示"></a><br>
       <strong>50 Hz 运动控制与 UDP 环回看门狗（<code>v1.4.0</code>）</strong><br><sub>3D Studio 沙箱实时遥测、7-DoF 逆解安全限位与本机急停看门狗（点击打开 <a href="https://www.lllrobots.com/studio-demo/">3D Studio 沙箱</a>）</sub>
     </td>
   </tr>
