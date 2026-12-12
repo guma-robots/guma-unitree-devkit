@@ -891,21 +891,22 @@ class TestRoutingAndLoopbackV130(unittest.TestCase):
     def test_v130_version_catalog_and_empty_cwd_cli_contract(self) -> None:
         from guma_devkit import __version__
 
-        self.assertEqual(__version__, "1.3.0")
+        self.assertEqual(__version__, "1.4.0")
         with tempfile.TemporaryDirectory() as td:
             empty_cwd = Path(td).resolve()
             proc = self._run_cli("--version", cwd=empty_cwd)
             self.assertEqual(proc.returncode, 0)
-            self.assertIn("1.3.0", proc.stdout)
+            self.assertIn("1.4.0", proc.stdout)
 
             p_cat = self._run_cli("catalog", "--format", "json", cwd=empty_cwd)
             self.assertEqual(p_cat.returncode, 0)
             cat = json.loads(p_cat.stdout)
             by_name = {r["name"]: r for r in cat["repositories"]}
-            self.assertEqual(by_name["guma-unitree-devkit"]["version"], "1.3.0")
-            self.assertEqual(by_name["unitree-quadruped-inspection-mission"]["version"], "1.0.1")
-            self.assertEqual(by_name["unitree-sonic-quest3-teleop"]["version"], "1.1.0")
-            self.assertEqual(by_name["unitree-sonic-quest3-teleop"]["companion_command"], "sonic-quest3-teleop")
+            self.assertEqual(by_name["guma-unitree-devkit"]["version"], "1.4.0")
+            self.assertEqual(by_name["unitree-sim2real-preflight-bench"]["version"], "2.1.0")
+            self.assertEqual(by_name["unitree-quadruped-inspection-mission"]["version"], "2.1.0")
+            self.assertEqual(by_name["guma-motion-studio"]["version"], "1.1.0")
+            self.assertEqual(by_name["guma-motion-studio"]["companion_command"], "guma-motion-studio")
             self.assertEqual(by_name["unitree-layered-semantic-map"]["version"], "1.1.0")
             self.assertEqual(by_name["unitree-layered-semantic-map"]["companion_command"], "unitree-semantic-map")
             self.assertEqual(by_name["humanoid-motion-retarget-cluster"]["companion_command"], "motion-cluster-cli")
@@ -1521,11 +1522,11 @@ class TestRoutingAndLoopbackV130(unittest.TestCase):
             import tomllib
 
             pyproject_data = tomllib.loads(pyproject_txt)
-            self.assertEqual(pyproject_data["project"]["version"], "1.3.0")
+            self.assertEqual(pyproject_data["project"]["version"], "1.4.0")
             self.assertEqual(pyproject_data["project"]["dependencies"], [])
             self.assertEqual(pyproject_data["project"]["scripts"]["guma"], "guma_devkit.cli:main")
         else:
-            self.assertIsNotNone(_re.search(r'(?m)^version\s*=\s*"1\.3\.0"\s*$', pyproject_txt))
+            self.assertIsNotNone(_re.search(r'(?m)^version\s*=\s*"1\.4\.0"\s*$', pyproject_txt))
             self.assertIsNotNone(_re.search(r'(?m)^dependencies\s*=\s*\[\]\s*$', pyproject_txt))
             self.assertIsNotNone(_re.search(r'(?m)^guma\s*=\s*"guma_devkit\.cli:main"\s*$', pyproject_txt))
 
@@ -1564,7 +1565,7 @@ class TestRoutingAndLoopbackV130(unittest.TestCase):
                     timeout=20,
                 )
                 self.assertEqual(p_ver.returncode, 0, f"{p_ver.stdout}\n{p_ver.stderr}")
-                self.assertIn("1.3.0", p_ver.stdout)
+                self.assertIn("1.4.0", p_ver.stdout)
 
                 p_loop = subprocess.run(
                     [str(guma_exe), "teleop", "--loopback", "--frames", "4", "--watchdog-ms", "50", "--dropout-ms", "110", "--strict"],
