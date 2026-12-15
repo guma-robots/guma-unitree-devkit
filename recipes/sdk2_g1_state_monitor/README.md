@@ -21,3 +21,11 @@ pip install -e unitree_sdk2_python
 # Replace eth0 with your robot-facing Ethernet interface
 python3 recipes/sdk2_g1_state_monitor/g1_go2_state_monitor.py --robot g1 --iface eth0 --watchdog-ms 100 --duration-s 10
 ```
+
+---
+
+## Companion Open-Source Ecosystem & Online Workbenches
+
+- **Zero-Login Online Workbenches**: [Robots Studio](https://www.lllrobots.com/studio-demo/) · [Motion Studio](https://www.lllrobots.com/motion-demo/) · [DAQ Center](https://www.lllrobots.com/daq-demo/)
+- **Open Tools & Benchmark Data**: [`humanoid-daq-audit`](https://github.com/guma-robots/humanoid-daq-audit) (Episode QA) · [`awesome-unitree-robotics`](https://github.com/guma-robots/awesome-unitree-robotics) (Curated Index) · [Hugging Face `zbr/unitree-sim2real-preflight-bench`](https://huggingface.co/datasets/zbr/unitree-sim2real-preflight-bench)
+- **Hardware & Fleet Sourcing**: [GUMA Robots](https://www.lllrobots.com/) · [GoomRobot](https://goomrobot.com/) · [Robsbao](https://robsbao.com/)

@@ -8,8 +8,8 @@ Sibling repositories under `github.com/guma-robots` carry their own checked-in `
 
 Separately from this open-source CLI toolkit, **GUMA Robots** (Shanghai) advertises optional commercial software consoles, engineering onboarding, and complete Unitree hardware supply under approved written terms:
 
-- **GUMA Robots Studio**: Commercial fleet mapping, multi-session alignment, electronic geofence orchestration, and showroom navigation console.
-- **GUMA Motion Studio**: Commercial 7-mode performance choreography console backed by simulation-screened motion workflows (physical floor rehearsal mandatory before live stage events).
+- **Robots Studio**: Commercial fleet mapping, multi-session alignment, electronic geofence orchestration, and showroom navigation console.
+- **Motion Studio**: Commercial 7-mode performance choreography console backed by simulation-screened motion workflows (physical floor rehearsal mandatory before live stage events).
 - **Complete Unitree Robot Supply & Engineering Support**: Written quotes advertised within 1 business day (EXW / FOB / DDP) for complete Unitree G1 / G1 EDU / G1+ / R1 / H2 / H2-X / Go2 EDU / As2 EDU / B2 platforms.
 
 ## Commercial Desk
