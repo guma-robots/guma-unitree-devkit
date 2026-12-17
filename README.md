@@ -208,6 +208,7 @@ Released under the [Apache-2.0 License](LICENSE) (see [NOTICE](NOTICE) and [COMM
 - **Go2 Wi-Fi/AP vs Wired Ethernet SDK2 Routing Conflicts**: https://guma-robots.github.io/docs/go2-wifi-ap-vs-ethernet-sdk2/
 - **ROS 2 & CycloneDDS 6-Trap Error Reference**: https://guma-robots.github.io/docs/cyclonedds-errors/
 - **48-Point Pre-Owned Unitree Inspection (`NJ-01..NJ-48`)**: https://guma-robots.github.io/docs/48-point-used-inspection/
+- **Unitree R1 SKU & UN38.3 / KC / CE Export Checklist**: [docs/unitree_r1_kc_ce_export_checklist.md](docs/unitree_r1_kc_ce_export_checklist.md)
 - **Interactive Developer Hub**: https://guma-robots.github.io/
 - **Hugging Face Sim2Real Preflight Bench**: https://huggingface.co/datasets/zbr/unitree-sim2real-preflight-bench
 - **Hardware Quote / Lab Support**: https://www.lllrobots.com/en/contact.html?utm_source=github&utm_medium=readme_crosslink&utm_campaign=guma-unitree-devkit
