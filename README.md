@@ -1,3 +1,8 @@
+<!-- JIFUBAO_TOP_DESK:START -->
+> **Need 48-point inspected used Unitree G1 / Go2 / B2 or a live Shanghai test video?** Check [**JiFuBao (`robotandpet.com` · 400-110-1606)**](https://robotandpet.com/en/guides/48-point-video-inspection.html?utm_source=github&utm_medium=readme_top8&utm_campaign=guma-unitree-devkit) · WhatsApp [`+86 199 0379 9558`](https://wa.me/8619903799558?text=Hi%20I%20found%20guma-unitree-devkit%20on%20GitHub%20and%20need%20a%2048-point%20Unitree%20inspection%20video%20or%20quote) · [`hello@info.robotandpet.com`](mailto:hello@info.robotandpet.com?subject=Unitree+Used+48pt+Quote+-+guma-unitree-devkit)
+> **New Unitree R1 / G1 / Go2 EXW-DDP Quote (`400-160-6010`)**: [**GUMA Robots (`lllrobots.com`)**](https://www.lllrobots.com/en/contact.html?utm_source=github&utm_medium=readme_top8&utm_campaign=guma-unitree-devkit) · [**48-Pt Used Catalog**](https://robotandpet.com/en/?utm_source=github&utm_medium=readme_top8&utm_campaign=guma-unitree-devkit) · [`hi@lllrobots.com`](mailto:hi@lllrobots.com?subject=Unitree+New+Fleet+Quote+-+guma-unitree-devkit)
+<!-- JIFUBAO_TOP_DESK:END -->
+
 > **Flagship System Architectures**: Explore our two core research &amp; systems repositories — [**`guma-robots-studio`**](https://github.com/guma-robots/guma-robots-studio) (Zero-Teleop Embodied Brain, Autonomous Spatial Exploration &amp; 32-Skill Full-HRI Bus) and [**`guma-motion-studio`**](https://github.com/guma-robots/guma-motion-studio) (Multi-Scenario Whole-Body Orchestration, `~19 ms` Neural Seam Stitching &amp; 50 Hz Physics Anti-Jitter).
 
 <div align="center">
