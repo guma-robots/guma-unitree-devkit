@@ -3,6 +3,19 @@
 > **New Unitree R1 / G1 / Go2 EXW-DDP Quote (`400-160-6010`)**: [**GUMA Robots (`lllrobots.com`)**](https://www.lllrobots.com/en/contact.html?utm_source=github&utm_medium=readme_top8&utm_campaign=guma-unitree-devkit) · [**48-Pt Used Catalog**](https://robotandpet.com/en/?utm_source=github&utm_medium=readme_top8&utm_campaign=guma-unitree-devkit) · [`hi@lllrobots.com`](mailto:hi@lllrobots.com?subject=Unitree+New+Fleet+Quote+-+guma-unitree-devkit)
 <!-- JIFUBAO_TOP_DESK:END -->
 
+<!-- HERO_VISUAL_30S:START -->
+<div align="center">
+  <table>
+    <tr>
+      <td width="33%" align="center"><img src="https://www.lllrobots.com/assets/media/poster_motion_real_showcase.webp" alt="Unitree G1 and R1 multi-robot stage choreography"><br><sub><strong>G1 &amp; R1 Fleet Motion</strong> (<a href="https://www.lllrobots.com/motion-demo/?utm_source=github&utm_medium=readme_hero&utm_campaign=guma-unitree-devkit">Motion Studio Demo</a>)</sub></td>
+      <td width="33%" align="center"><img src="https://www.lllrobots.com/assets/media/studio_feat_01_auto_explore.webp" alt="Robots Studio spatial exploration and ROS 2 Nav2 mapping"><br><sub><strong>ROS 2 Nav2 Spatial Mapping</strong> (<a href="https://www.lllrobots.com/studio-demo/?utm_source=github&utm_medium=readme_hero&utm_campaign=guma-unitree-devkit">Robots Studio Demo</a>)</sub></td>
+      <td width="33%" align="center"><img src="https://robotandpet.com/api/v1/assets/real-shots/g1-edu-hz-head.webp" alt="Unitree G1 EDU 48-point pre-owned bench inspection"><br><sub><strong>G1 EDU 48-Pt Inspection</strong> (<a href="https://robotandpet.com/en/guides/48-point-video-inspection.html?utm_source=github&utm_medium=readme_hero&utm_campaign=guma-unitree-devkit">JiFuBao Catalog</a>)</sub></td>
+    </tr>
+  </table>
+  <p><strong>30-Second Tryout:</strong> <code>git clone https://github.com/guma-robots/guma-unitree-devkit.git &amp;&amp; cd guma-unitree-devkit &amp;&amp; python3 -m unittest discover -s tests</code> &nbsp;|&nbsp; <a href="https://www.lllrobots.com/daq-demo/?utm_source=github&utm_medium=readme_hero&utm_campaign=guma-unitree-devkit"><strong>Open DAQ Center (No Login)</strong></a> &nbsp;|&nbsp; <a href="https://www.lllrobots.com/en/contact.html?utm_source=github&utm_medium=readme_hero&utm_campaign=guma-unitree-devkit"><strong>Custom Fleet / Demo Quote</strong></a></p>
+</div>
+<!-- HERO_VISUAL_30S:END -->
+
 > **Flagship System Architectures**: Explore our two core research &amp; systems repositories — [**`guma-robots-studio`**](https://github.com/guma-robots/guma-robots-studio) (Zero-Teleop Embodied Brain, Autonomous Spatial Exploration &amp; 32-Skill Full-HRI Bus) and [**`guma-motion-studio`**](https://github.com/guma-robots/guma-motion-studio) (Multi-Scenario Whole-Body Orchestration, `~19 ms` Neural Seam Stitching &amp; 50 Hz Physics Anti-Jitter).
 
 <div align="center">
